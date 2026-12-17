@@ -30,6 +30,20 @@ Voraussetzung: [Node.js](https://nodejs.org) ab Version 18.
    Kampfziel und private Notizen werden nur nach Eingabe der PIN angezeigt und nie an die anderen Geräte
    verschickt. Im Charakter-Dialog lässt sich außerdem „Das ist mein Charakter (auf diesem Gerät)“ ankreuzen.
 
+### Server im Hintergrund laufen lassen
+
+Statt `npm start` (blockiert das Terminal, endet mit Strg+C oder beim Schließen des Fensters):
+
+```bash
+./start.sh   # baut die App, startet den Server im Hintergrund und zeigt die Adressen
+./stop.sh    # beendet ihn sauber (Daten werden vorher gespeichert)
+```
+
+Ausgaben landen in `server/server.log`, die Prozess-ID in `server/server.pid`. Der Server läuft weiter, wenn
+das Terminal geschlossen wird – aber nicht, wenn der Laptop in den Ruhezustand geht oder neu startet.
+Damit der Mac während des Spielabends wach bleibt, z. B. in einem Terminal `caffeinate -i` laufen lassen.
+Anderer Port: `PORT=5181 ./start.sh`.
+
 Weitere Hinweise:
 
 - Port belegt? Anderen Port wählen: `PORT=5181 npm start`.
