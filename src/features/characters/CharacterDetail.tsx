@@ -80,6 +80,17 @@ export default function CharacterDetail({ characterId, onClose }: { characterId:
         <input value={character.name}
           onChange={(e) => { const v = e.target.value; updateCharacter(id, (c) => { c.name = v; }); }} />
       </label>
+      <label>
+        Klasse
+        <select value={classes.some((c) => c.id === character.classId) ? character.classId : ''}
+          onChange={(e) => { const v = e.target.value; if (v) updateCharacter(id, (c) => { c.classId = v; }); }}>
+          {!classes.some((c) => c.id === character.classId) && <option value="">– Klasse wählen –</option>}
+          {classes.map((c) => <option key={c.id} value={c.id}>{c.name}{c.custom ? ' (eigene)' : ''}</option>)}
+        </select>
+      </label>
+      {inCombat && (
+        <div className="small muted">Im laufenden Kampf bleiben die Max. TP unverändert; die neue Klasse gilt ab dem nächsten Kampf.</div>
+      )}
       <div className="row small muted">
         <span>❤️ Max. TP {st.maxHp}</span>
         <span>🂠 Handkarten {cls.handSize}</span>
