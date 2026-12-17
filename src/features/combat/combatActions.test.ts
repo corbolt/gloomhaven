@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { AppState, Combat } from '../../lib/types';
 import { initialState, normalizeState } from '../../lib/store';
-import { applyEndOfTurn, applyHeal, applyStartOfTurn, activeTurnKey, endRound, setCondition, startActingPhase, toggleTurnDone } from './combatActions';
+import { applyEndOfTurn, applyHeal, applyStartOfTurn, activeTurnKey, canStartRound, endRound, initiativesRevealed, setCondition, startActingPhase, toggleTurnDone } from './combatActions';
 import { getState, setState } from '../../lib/store';
 import { charKey, groupKey } from './TurnOrder';
 
@@ -108,6 +108,7 @@ describe('Zustandsdauer (Ende des nächsten Zuges)', () => {
   it('Ablauf über die Zugreihenfolge: Entwaffnen im eigenen Zug bleibt bis zum nächsten Zugende', () => {
     const { s, c } = setup();
     c.characters[0].conditions = [];
+    c.characters[0].initiativeSealed = true;
     c.phase = 'initiative';
     setState({ ...s, combat: c });
     startActingPhase();                          // Anna (10) ist am Zug
@@ -121,12 +122,45 @@ describe('Zustandsdauer (Ende des nächsten Zuges)', () => {
     expect(getState().combat!.monsters[0].standees[0].conditions).toContain('disarm');
     endRound();
     const st2 = getState();
+    expect(st2.combat!.characters[0].initiativeSealed).toBe(false);
     st2.combat!.characters[0].initiative = 10; st2.combat!.monsters[0].initiative = 20;
+    st2.combat!.characters[0].initiativeSealed = true;
     setState(structuredClone(st2));
     startActingPhase();
     toggleTurnDone(charKey('a'));
     toggleTurnDone(groupKey('g'));
     expect(getState().combat!.monsters[0].standees[0].conditions).not.toContain('disarm');
+  });
+});
+
+describe('Initiativephase', () => {
+  it('Monster und Rundenstart erst, wenn alle Spieler verdeckt gewählt haben', () => {
+    const { s, c } = setup();
+    c.phase = 'initiative';
+    c.characters[0].initiativeSealed = false;
+    expect(initiativesRevealed(c)).toBe(false);
+    expect(canStartRound(c)).toBe(false);
+    setState({ ...s, combat: structuredClone(c) });
+    startActingPhase();
+    expect(getState().combat!.phase).toBe('initiative'); // gesperrt
+
+    c.characters[0].initiativeSealed = true;
+    c.monsters[0].initiative = null;
+    expect(initiativesRevealed(c)).toBe(true);
+    expect(canStartRound(c)).toBe(false);                // Monster fehlt noch
+    c.monsters[0].initiative = 20;
+    expect(canStartRound(c)).toBe(true);
+    setState({ ...s, combat: structuredClone(c) });
+    startActingPhase();
+    expect(getState().combat!.phase).toBe('acting');
+  });
+
+  it('erschöpfte Charaktere und Gruppen ohne Aufsteller zählen nicht', () => {
+    const { c } = setup();
+    c.characters[0].exhausted = true;
+    c.monsters[0].standees = [];
+    c.monsters[0].initiative = null;
+    expect(canStartRound(c)).toBe(true);
   });
 });
 

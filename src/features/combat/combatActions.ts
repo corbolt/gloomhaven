@@ -1,6 +1,7 @@
 // Mutations-Helfer für den Kampf-Tracker. Alle Änderungen laufen über update().
 import type { AppState, Combat, Condition, ConditionTiming, ElementState, ModifierDeck } from '../../lib/types';
 import { update } from '../../lib/store';
+import { getSyncStatus } from '../../lib/sync';
 import { uid } from '../../lib/uid';
 import { CONDITIONS } from '../../lib/rules';
 import { endOfRound } from '../decks/deck';
@@ -93,7 +94,7 @@ export function endRound(): void {
     c.characters = c.characters.map((ch) => {
       const deck = endOfRound(ch.deck);
       if (deck !== ch.deck) shuffled.push(ch.characterId);
-      return { ...ch, deck, initiative: null };
+      return { ...ch, deck, initiative: null, initiativeSealed: false };
     });
     const md = endOfRound(c.monsterDeck);
     if (md !== c.monsterDeck) shuffled.push('monster');
@@ -190,9 +191,57 @@ export function toggleTurnDone(key: string): void {
   });
 }
 
+/** Alle aktiven Charaktere haben verdeckt gewählt – Spieler-Initiativen dürfen gezeigt werden. */
+export function initiativesRevealed(c: Combat): boolean {
+  return c.characters.every((ch) => ch.exhausted || ch.initiativeSealed === true);
+}
+
+/** Runde darf starten: Spieler aufgedeckt und jede Monstergruppe mit Aufstellern hat eine Initiative. */
+export function canStartRound(c: Combat): boolean {
+  return initiativesRevealed(c) && c.monsters.every((g) => g.standees.length === 0 || g.initiative !== null);
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Initiative eines Charakters verdeckt wählen (null = Wahl zurücknehmen).
+ * WLAN-Modus: Der Server hält den Wert geheim und deckt alle gleichzeitig auf.
+ * Lokal-Modus: Wert steht im Zustand, die Oberfläche zeigt ihn erst nach dem Aufdecken.
+ */
+export async function sealInitiative(characterId: string, value: number | null): Promise<void> {
+  for (let i = 0; i < 30 && getSyncStatus().mode === 'connecting'; i++) await sleep(100);
+  const mode = getSyncStatus().mode;
+  if (mode === 'connecting') throw new Error('Verbindung zum Server wird noch aufgebaut – bitte gleich erneut versuchen.');
+  if (mode === 'local') {
+    updateCombat((c) => {
+      const t = c.characters.find((x) => x.characterId === characterId);
+      if (!t || t.exhausted) return;
+      t.initiative = value;
+      t.initiativeSealed = value !== null;
+    });
+    return;
+  }
+  let res: Response;
+  try {
+    res = await fetch(`/api/initiative/${encodeURIComponent(characterId)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ value }),
+    });
+  } catch {
+    throw new Error('Server nicht erreichbar.');
+  }
+  if (!res.ok) {
+    let msg = `Fehler ${res.status}`;
+    try { const d = await res.json(); if (typeof d.error === 'string') msg = d.error; } catch { /* leer */ }
+    throw new Error(msg);
+  }
+}
+
 /** Initiativephase beenden und Aktionsphase beginnen. */
 export function startActingPhase(): void {
   updateCombat((c, s) => {
+    if (c.phase !== 'initiative' || !canStartRound(c)) return;
     c.phase = 'acting';
     c.doneTurns = [];
     addLog(c, `Runde ${c.round} gestartet.`);

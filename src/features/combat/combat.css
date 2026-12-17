@@ -69,6 +69,16 @@
 .init-grid { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .init-row { flex-direction: row; align-items: center; justify-content: space-between; gap: .5rem; padding: .4rem .6rem; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 1rem; }
 .init-row.monster { border-color: #5a2f2a; }
+.init-row.locked { opacity: .55; }
+.init-sealed { display: flex; flex-wrap: wrap; }
+.init-sealed.mine { border-color: var(--accent); }
+.init-sealed.done { border-style: dashed; }
+.init-seal-form { gap: .4rem; flex-wrap: nowrap; }
+/* Ziffern beim Tippen verdecken, ohne Passwortfeld (keine Passwort-Manager-Abfrage). */
+.init-secret { -webkit-text-security: disc; }
+.init-ok { color: var(--accent-2); }
+.init-error { flex-basis: 100%; color: var(--danger, #e66); }
+.init-step { margin: .6rem 0 .35rem; }
 .turn-order { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
 .turn { font: inherit; cursor: pointer; display: flex; align-items: center; gap: .5rem; padding: .4rem .7rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-2); color: var(--text); }
 .turn.monster { border-color: #5a2f2a; }

@@ -5,7 +5,11 @@ import InitiativeInput from './InitiativeInput';
 import StandeeRow from './StandeeRow';
 import { addLog, updateCombat } from './combatActions';
 
-export default function MonsterGroupCard({ group, active }: { group: MonsterGroup; active: boolean }) {
+export default function MonsterGroupCard({ group, active, initiativeLocked }: {
+  group: MonsterGroup; active: boolean;
+  /** Monster-Initiative erst eintragen, wenn alle Spieler ihre Initiative gewählt haben. */
+  initiativeLocked?: boolean;
+}) {
   const used = useMemo(() => group.standees.map((s) => s.number), [group.standees]);
   const free = useMemo(() => Array.from({ length: 10 }, (_, i) => i + 1).filter((n) => !used.includes(n)), [used]);
   const [num, setNum] = useState<number | ''>('');
@@ -41,7 +45,7 @@ export default function MonsterGroupCard({ group, active }: { group: MonsterGrou
         <span className="muted small">{group.normalMaxHp} / <span className="elite-text">{group.eliteMaxHp}</span> TP</span>
         <span className="spacer" />
         {active && <span className="badge turn-badge">am Zug</span>}
-        <InitiativeInput value={group.initiative} onChange={(v) => mutate((g) => { g.initiative = v; })} />
+        <InitiativeInput value={group.initiative} disabled={initiativeLocked} onChange={(v) => mutate((g) => { g.initiative = v; })} />
       </div>
 
       <div className="col" style={{ gap: '.5rem' }}>

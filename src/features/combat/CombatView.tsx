@@ -15,7 +15,7 @@ import InitiativePanel from './InitiativePanel';
 import TurnOrderPanel from './TurnOrderPanel';
 import DerivedValues from './DerivedValues';
 import { charKey, groupKey, turnOrder } from './TurnOrder';
-import { endRound, setMonsterDeck, toggleTurnDone } from './combatActions';
+import { endRound, initiativesRevealed, setMonsterDeck, toggleTurnDone } from './combatActions';
 
 export default function CombatView({ combat }: { combat: Combat }) {
   const characters = useStore((s) => s.characters);
@@ -24,6 +24,7 @@ export default function CombatView({ combat }: { combat: Combat }) {
 
   // Erledigte Züge der aktuellen Runde liegen im Kampf-Zustand (überlebt Tabwechsel/Neuladen).
   const done = combat.doneTurns;
+  const initiativeHidden = combat.phase === 'initiative' && !initiativesRevealed(combat);
   const activeKey = combat.phase === 'acting' ? order.find((e) => !done.includes(e.key))?.key ?? null : null;
 
   // Segen teilen sich alle Decks (10 Karten), Spieler-Flüche alle Charakterdecks (10 Karten).
@@ -109,6 +110,7 @@ export default function CombatView({ combat }: { combat: Combat }) {
                   active={activeKey === charKey(ch.characterId)}
                   blessLimit={countSpecial(ch.deck, 'bless') + blessLeft}
                   curseLimit={countSpecial(ch.deck, 'curse') + curseLeft}
+                  initiativeHidden={initiativeHidden}
                 />
               ))}
             </div>
@@ -125,7 +127,7 @@ export default function CombatView({ combat }: { combat: Combat }) {
           {combat.monsters.length === 0 ? <Empty>Noch keine Monstergruppen.</Empty> : (
             <div className="cl-list">
               {combat.monsters.map((g) => (
-                <MonsterGroupCard key={g.id} group={g} active={activeKey === groupKey(g.id)} />
+                <MonsterGroupCard key={g.id} group={g} active={activeKey === groupKey(g.id)} initiativeLocked={initiativeHidden} />
               ))}
             </div>
           )}

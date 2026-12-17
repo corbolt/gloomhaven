@@ -83,6 +83,11 @@ export interface CombatCharacter extends ConditionTiming {
   xpGained: number;
   loot: number;
   initiative: number | null;
+  /**
+   * Initiative verdeckt gewählt. Im WLAN-Modus liegt der Wert bis zum Aufdecken nur auf dem Server
+   * (initiative bleibt null); im Lokal-Modus steht er schon in initiative, wird aber nicht angezeigt.
+   */
+  initiativeSealed?: boolean;
   conditions: Condition[];
   exhausted: boolean;
   deck: ModifierDeck;

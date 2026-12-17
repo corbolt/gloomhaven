@@ -272,6 +272,76 @@ describe('Pakete, Idempotenz, Erst-Upload', () => {
   });
 });
 
+describe('Verdeckte Initiative', () => {
+  const combatState = (extra = {}) => ({
+    version: 1, characters: [],
+    combat: {
+      id: 'k1', round: 1, phase: 'initiative', monsters: [],
+      characters: [
+        { characterId: 'a', initiative: null, exhausted: false },
+        { characterId: 'b', initiative: null, exhausted: false },
+        { characterId: 'z', initiative: null, exhausted: true },
+      ],
+      ...extra,
+    },
+  });
+  const chars = async () => (await (await api('GET', '/api/state')).json()).state.combat.characters;
+
+  it('hält Werte geheim und deckt erst auf, wenn alle gewählt haben', async () => {
+    await api('POST', '/api/patch', { clientId: 'x', ops: [{ op: 'set', path: [], value: combatState() }] });
+    const ev = await openEvents();
+    await ev.next('state');
+
+    expect((await api('POST', '/api/initiative/a', { value: 42 })).status).toBe(204);
+    const msg = await ev.next('state');
+    expect(JSON.stringify(msg.state)).not.toContain(':42');
+    expect(msg.state.combat.characters[0]).toMatchObject({ initiative: null, initiativeSealed: true });
+    await app.flush();
+    const saved = JSON.parse(readFileSync(path.join(dataDir, 'state.json'), 'utf8'));
+    expect(saved.state.combat.characters[0].initiative).toBe(null);
+    expect(saved.sealed).toEqual([['k1|1|a', 42]]); // übersteht einen Neustart, liegt aber nicht im Zustand
+
+    // Ändern vor dem Aufdecken ist erlaubt.
+    expect((await api('POST', '/api/initiative/a', { value: 17 })).status).toBe(204);
+    expect((await api('POST', '/api/initiative/z', { value: 5 })).status).toBe(404);  // erschöpft
+    expect((await api('POST', '/api/initiative/a', { value: 100 })).status).toBe(400);
+
+    expect((await api('POST', '/api/initiative/b', { value: 8 })).status).toBe(204);
+    const [a, b] = await chars();
+    expect(a).toMatchObject({ initiative: 17, initiativeSealed: true });
+    expect(b).toMatchObject({ initiative: 8, initiativeSealed: true });
+
+    // Nach dem Aufdecken nicht mehr verdeckt änderbar.
+    expect((await api('POST', '/api/initiative/a', { value: 3 })).status).toBe(409);
+    ev.close();
+  });
+
+  it('deckt auf, wenn der letzte Wartende erschöpft wird, und verwirft Werte alter Runden', async () => {
+    await api('POST', '/api/patch', { clientId: 'x', ops: [{ op: 'set', path: [], value: combatState() }] });
+    await api('POST', '/api/initiative/a', { value: 30 });
+    await api('POST', '/api/patch', { clientId: 'x', ops: [
+      { op: 'set', path: ['combat', 'characters', { key: 'characterId', id: 'b' }, 'exhausted'], value: true },
+    ] });
+    expect((await chars())[0].initiative).toBe(30);
+
+    // Neue Runde: Markierung ohne Wert auf dem Server wird zurückgesetzt.
+    await api('POST', '/api/patch', { clientId: 'x', ops: [{ op: 'set', path: [], value: combatState() }] });
+    await api('POST', '/api/initiative/a', { value: 11 });
+    await api('POST', '/api/patch', { clientId: 'x', ops: [{ op: 'set', path: ['combat', 'round'], value: 2 }] });
+    await api('POST', '/api/patch', { clientId: 'x', ops: [
+      { op: 'set', path: ['combat', 'characters', { key: 'characterId', id: 'b' }, 'initiativeSealed'], value: true },
+    ] });
+    const [a, b] = await chars();
+    expect(a).toMatchObject({ initiative: null, initiativeSealed: false });
+    expect(b).toMatchObject({ initiative: null, initiativeSealed: false });
+  });
+
+  it('außerhalb der Initiativephase abgelehnt', async () => {
+    await api('POST', '/api/patch', { clientId: 'x', ops: [{ op: 'set', path: [], value: combatState({ phase: 'acting' }) }] });
+    expect((await api('POST', '/api/initiative/a', { value: 5 })).status).toBe(409);
+  });
+});
+
 describe('Schutz vor fremden Webseiten', () => {
   it('lehnt fremde Herkunft, fremde Hosts und Nicht-JSON ab', async () => {
     const body = JSON.stringify({ ops: [{ op: 'set', path: [], value: null }] });

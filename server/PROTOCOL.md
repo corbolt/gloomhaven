@@ -54,6 +54,7 @@ Segmente; Werte höchstens 64 Ebenen tief; höchstens 5000 Operationen und 200 P
 | `GET /api/events` | – | Server-Sent Events, siehe unten |
 | `POST /api/patch` | `{ clientId, batches: [{ id, ops, init? }] }` | `{ version, instance, rejected?: string[], state? }` |
 | `GET /api/info` | – | `{ urls: string[], version: number, clients: number }` – LAN-Adressen zum Teilen |
+| `POST /api/initiative/:id` | `{ value: 1–99 \| null }` | `204`; Initiative des Charakters verdeckt wählen (siehe unten). `409` außerhalb der Initiativephase oder nach dem Aufdecken, `404` wenn nicht (mehr) im Kampf |
 | `GET /api/secrets` | – | `{ [characterId]: { hasPin: boolean, locked: boolean } }` (`locked` = gerade wegen Fehlversuchen gesperrt) |
 | `POST /api/secrets/:id/pin` | `{ pin: string, oldPin?: string }` | `204`; setzt die PIN. Ist schon eine gesetzt, ist `oldPin` Pflicht (sonst `403`). Ein PIN-Wechsel beendet alle bestehenden Sitzungen dieses Charakters |
 | `POST /api/secrets/:id/unlock` | `{ pin: string }` | `{ token: string, secrets: Secrets }` oder `403 { error, retryAfter? }` |
@@ -93,6 +94,19 @@ interface Secrets { personalQuest: string; battleGoal: string; notes: string }
 - Token: zufällig (32 Byte hex), gilt 12 h, nur im Speicher des Servers, gebunden an einen Charakter.
 - Fehler immer als `{ error: string }` (deutsch) mit passendem Statuscode.
 - Body-Limit 1 MB (`413`).
+
+## Verdeckte Initiative
+
+- In der Initiativephase wählt jeder Spieler seine Initiative über `POST /api/initiative/:id`. Der Server merkt
+  sich den Wert getrennt vom `AppState` (in `state.json` unter `sealed`, Schlüssel `combatId|round|characterId`)
+  und setzt im Zustand nur `combat.characters[].initiativeSealed = true` – `initiative` bleibt `null`.
+- Sobald alle nicht erschöpften Charaktere gewählt haben (nach einer Wahl oder einem Patch, z. B. wenn der letzte
+  Wartende erschöpft wird), schreibt der Server alle Werte **in derselben Version** in `initiative`.
+- Werte einer anderen Runde bzw. eines anderen Kampfs werden verworfen; eine Markierung ohne Wert auf dem Server
+  wird zurückgesetzt, damit der Spieler neu wählt.
+- Die App gibt Monster-Initiativen erst nach dem Aufdecken frei und startet die Runde erst, wenn jede Monstergruppe
+  mit Aufstellern eine Initiative hat. Im Lokal-Modus steht der Wert direkt im Zustand und wird bis zum Aufdecken
+  nur nicht angezeigt.
 
 ## Server-Sent Events (`GET /api/events`)
 

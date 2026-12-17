@@ -10,8 +10,10 @@ import { addLog, applyHeal, conditionLabel, healLogText, setCharacterDeck, setCo
 
 const DELTAS = [-1, -2, -3, -5, 1, 2];
 
-export default function CharacterCombatCard({ cc, character, active, blessLimit, curseLimit }: {
+export default function CharacterCombatCard({ cc, character, active, blessLimit, curseLimit, initiativeHidden }: {
   cc: CombatCharacter; character: Character | undefined; active: boolean; blessLimit?: number; curseLimit?: number;
+  /** Initiativephase vor dem Aufdecken: Wert nicht zeigen, Eingabe läuft über das Initiative-Panel. */
+  initiativeHidden?: boolean;
 }) {
   const classes = useStore((s) => s.classes);
   const cls = classes.find((c) => c.id === character?.classId);
@@ -48,8 +50,14 @@ export default function CharacterCombatCard({ cc, character, active, blessLimit,
         <ActiveConditions value={cc.conditions} />
         <span className="spacer" />
         {active && <span className="badge turn-badge">am Zug</span>}
-        <InitiativeInput value={cc.initiative} disabled={cc.exhausted}
-          onChange={(v) => mutate((t) => { t.initiative = v; })} />
+        {initiativeHidden ? (
+          <span className="badge" title="Initiative wird verdeckt gewählt">
+            {cc.exhausted ? '–' : cc.initiativeSealed ? '🂠 gewählt' : '… wählt'}
+          </span>
+        ) : (
+          <InitiativeInput value={cc.initiative} disabled={cc.exhausted}
+            onChange={(v) => mutate((t) => { t.initiative = v; })} />
+        )}
       </div>
 
       <div className="col" style={{ gap: '.45rem' }}>
@@ -77,7 +85,7 @@ export default function CharacterCombatCard({ cc, character, active, blessLimit,
               const t = c.characters.find((x) => x.characterId === cc.characterId);
               if (!t) return;
               t.exhausted = !t.exhausted;
-              if (t.exhausted) t.initiative = null;
+              if (t.exhausted) { t.initiative = null; t.initiativeSealed = false; }
               addLog(c, t.exhausted ? `${name} ist erschöpft.` : `${name} ist wieder im Spiel.`);
             })}>
             {cc.exhausted ? '💤 Erschöpft' : 'Erschöpft?'}

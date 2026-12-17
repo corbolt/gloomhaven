@@ -167,6 +167,15 @@ export function createApp({ dataDir, distDir }) {
       ? loaded.applied.filter((e) => Array.isArray(e) && typeof e[0] === 'string' && Number.isInteger(e[1]))
       : [],
   );
+  /**
+   * Verdeckte Spieler-Initiativen der laufenden Initiativephase: `${combatId}|${round}|${characterId}` -> Wert.
+   * Liegen nie im AppState und werden nie verschickt, bis alle aktiven Charaktere eine gewählt haben.
+   */
+  const sealed = new Map(
+    isPlainObject(loaded) && Array.isArray(loaded.sealed)
+      ? loaded.sealed.filter((e) => Array.isArray(e) && typeof e[0] === 'string' && Number.isInteger(e[1]))
+      : [],
+  );
   /** Zufällige Kennung dieses Serverlaufs – Clients erkennen daran einen Neustart. */
   const instance = randomBytes(8).toString('hex');
   const extraHosts = (process.env.ALLOWED_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
@@ -194,7 +203,7 @@ export function createApp({ dataDir, distDir }) {
       try {
         if (stateDirty) {
           stateDirty = false;
-          await writeAtomic(stateFile, JSON.stringify({ version, state, applied: [...applied] }));
+          await writeAtomic(stateFile, JSON.stringify({ version, state, applied: [...applied], sealed: [...sealed] }));
         }
         if (secretsDirty) {
           secretsDirty = false;
@@ -248,6 +257,58 @@ export function createApp({ dataDir, distDir }) {
       batches.push({ id: b.id, ops: b.ops, init: b.init === true });
     }
     return { clientId, batches, invalid };
+  }
+
+  /**
+   * Verdeckte Initiativen abgleichen: veraltete verwerfen, verlorene Markierungen zurücksetzen und –
+   * sobald alle aktiven Charaktere gewählt haben – alle Werte gleichzeitig in den Zustand schreiben.
+   */
+  function settleInitiative(st) {
+    const c = isPlainObject(st) && isPlainObject(st.combat) ? st.combat : null;
+    const prefix = c && c.phase === 'initiative' && Array.isArray(c.characters) ? `${c.id}|${c.round}|` : null;
+    for (const k of [...sealed.keys()]) {
+      if (!prefix || !k.startsWith(prefix)) { sealed.delete(k); stateDirty = true; }
+    }
+    if (!prefix) return st;
+    const active = c.characters.filter((ch) => isPlainObject(ch) && typeof ch.characterId === 'string' && !ch.exhausted);
+    const at = (ch, field) => ['combat', 'characters', { key: 'characterId', id: ch.characterId }, field];
+    const ops = [];
+    let ready = active.length > 0;
+    for (const ch of active) {
+      const has = sealed.has(prefix + ch.characterId);
+      if (ch.initiativeSealed === true && ch.initiative == null && !has) {
+        ops.push({ op: 'set', path: at(ch, 'initiativeSealed'), value: false }); // Wert verloren: neu wählen
+        ready = false;
+      } else if (ch.initiativeSealed !== true) {
+        ready = false;
+      }
+    }
+    if (ready) {
+      for (const ch of active) {
+        const key = prefix + ch.characterId;
+        if (!sealed.has(key)) continue;
+        ops.push({ op: 'set', path: at(ch, 'initiative'), value: sealed.get(key) });
+        sealed.delete(key);
+        stateDirty = true;
+      }
+    }
+    return ops.length ? applyOps(st, ops) : st;
+  }
+
+  /** Neuen Zustand übernehmen, speichern und an alle senden. */
+  function commit(next, origin) {
+    // Erst serialisieren, dann übernehmen: ein unbrauchbarer Zustand darf den Server nicht blockieren.
+    let json;
+    try {
+      json = JSON.stringify({ version: version + 1, state: next, origin: origin ?? null, instance });
+    } catch {
+      throw new HttpError(400, 'Änderung ergibt keinen gültigen Zustand.');
+    }
+    state = next;
+    version += 1;
+    stateDirty = true;
+    scheduleSave();
+    broadcastRaw('state', json);
   }
 
   const pingTimer = setInterval(() => {
@@ -324,20 +385,9 @@ export function createApp({ dataDir, distDir }) {
         }
         const rejected = [...invalid, ...initRejected];
         if (!changed) return { version, rejected, initRejected: initRejected.length > 0 };
-        // Erst serialisieren, dann übernehmen: ein unbrauchbarer Zustand darf den Server nicht blockieren.
-        let json;
-        try {
-          json = JSON.stringify({ version: version + 1, state: next, origin: clientId ?? null, instance });
-        } catch {
-          throw new HttpError(400, 'Änderung ergibt keinen gültigen Zustand.');
-        }
-        state = next;
-        version += 1;
+        commit(settleInitiative(next), clientId);
         for (const id of newIds) applied.set(id, version);
         while (applied.size > APPLIED_KEEP) applied.delete(applied.keys().next().value);
-        stateDirty = true;
-        scheduleSave();
-        broadcastRaw('state', json);
         return { version, rejected, initRejected: initRejected.length > 0 };
       });
       const out = { version: result.version, instance };
@@ -345,6 +395,34 @@ export function createApp({ dataDir, distDir }) {
       // Abgelehnter Erst-Upload: aktuellen Stand gleich mitliefern.
       if (result.initRejected) out.state = state;
       return sendJson(res, 200, out);
+    }
+
+    const ini = /^\/api\/initiative\/([^/]+)$/.exec(pathname);
+    if (ini && method === 'POST') {
+      let id;
+      try { id = decodeURIComponent(ini[1]); } catch { throw new HttpError(400, 'Ungültige Charakter-ID.'); }
+      const body = await readBody(req);
+      const value = isPlainObject(body) ? body.value : undefined;
+      if (value !== null && !(Number.isInteger(value) && value >= 1 && value <= 99)) {
+        throw new HttpError(400, 'Initiative muss eine ganze Zahl von 1 bis 99 sein.');
+      }
+      await serial(() => {
+        const c = isPlainObject(state) && isPlainObject(state.combat) ? state.combat : null;
+        if (!c || c.phase !== 'initiative' || !Array.isArray(c.characters)) {
+          throw new HttpError(409, 'Gerade wird keine Initiative gewählt.');
+        }
+        const ch = c.characters.find((x) => isPlainObject(x) && x.characterId === id);
+        if (!ch || ch.exhausted) throw new HttpError(404, 'Charakter nicht im Kampf.');
+        if (ch.initiative != null) throw new HttpError(409, 'Die Initiativen sind bereits aufgedeckt.');
+        const key = `${c.id}|${c.round}|${id}`;
+        if (value === null) sealed.delete(key); else sealed.set(key, value);
+        stateDirty = true;
+        const next = applyOps(state, [{
+          op: 'set', path: ['combat', 'characters', { key: 'characterId', id }, 'initiativeSealed'], value: value !== null,
+        }]);
+        commit(settleInitiative(next), null);
+      });
+      return sendEmpty(res);
     }
 
     if (pathname === '/api/secrets' && method === 'GET') {
