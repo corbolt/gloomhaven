@@ -132,6 +132,8 @@ export interface Combat {
   doneTurns: string[];
   /** Monoton steigender Zähler, um die Reihenfolge von Zustand-Setzen und Zugbeginn zu bestimmen. */
   seq?: number;
+  /** Kampf-Zähler beim letzten Zugwechsel (Beginn des aktuellen Zuges). */
+  turnSeq?: number;
   startedAt: number;
 }
 

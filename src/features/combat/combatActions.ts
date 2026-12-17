@@ -139,8 +139,9 @@ function figuresFor(c: Combat, s: AppState, key: string): { label: string; f: Fi
  */
 export function applyEndOfTurn(c: Combat, s: AppState, key: string): void {
   for (const { label, f } of figuresFor(c, s, key)) {
-    // Ohne gemerkten Zugbeginn (z. B. Zug außer der Reihe abgehakt) gilt: Zug beginnt jetzt.
-    const start = f.turnStartSeq ?? tick(c);
+    // Ohne gemerkten Zugbeginn (Reihenfolge mitten in der Runde geändert, Aufsteller neu aufgestellt,
+    // Zug außer der Reihe abgehakt) gilt der letzte Zugwechsel als Beginn dieses Zuges.
+    const start = f.turnStartSeq ?? c.turnSeq ?? tick(c);
     const expired = f.conditions.filter((k) => EXPIRING_CONDITIONS.includes(k) && (f.condSince?.[k] ?? 0) < start);
     f.turnStartSeq = undefined;
     if (!expired.length) continue;
@@ -153,6 +154,7 @@ export function applyEndOfTurn(c: Combat, s: AppState, key: string): void {
 /** Zugbeginn: Zeitpunkt merken, dann Wunde (1 Schaden). */
 export function applyStartOfTurn(c: Combat, s: AppState, key: string): void {
   const start = tick(c);
+  c.turnSeq = start;
   for (const { label, f } of figuresFor(c, s, key)) {
     f.turnStartSeq = start;
     if (f.conditions.includes('wound') && f.hp > 0) {

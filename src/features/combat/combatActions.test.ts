@@ -131,6 +131,45 @@ describe('Zustandsdauer (Ende des nächsten Zuges)', () => {
     toggleTurnDone(groupKey('g'));
     expect(getState().combat!.monsters[0].standees[0].conditions).not.toContain('disarm');
   });
+
+  /** Anna (10) und Wache (20) in der Aktionsphase, Anna ist am Zug. */
+  function acting() {
+    const { s, c } = setup();
+    c.characters[0].conditions = [];
+    c.characters[0].initiativeSealed = true;
+    c.monsters[0].standees[0].conditions = [];
+    c.phase = 'initiative';
+    setState({ ...s, combat: c });
+    startActingPhase();
+  }
+  const mutate = (fn: (c: Combat) => void) => { const st = structuredClone(getState()); fn(st.combat!); setState(st); };
+
+  it('Reihenfolge ändert sich mitten in der Runde: Verwirrung im eigenen Zug bleibt', () => {
+    acting();
+    mutate((c) => { c.monsters[0].initiative = 5; });     // Wache ist jetzt vor Anna am Zug
+    mutate((c) => setCondition(c, c.monsters[0].standees[0], 'muddle'));
+    toggleTurnDone(groupKey('g'));
+    expect(getState().combat!.monsters[0].standees[0].conditions).toContain('muddle');
+  });
+
+  it('neu aufgestellter Aufsteller: Verwirrung im Zug seiner Gruppe bleibt', () => {
+    acting();
+    toggleTurnDone(charKey('a'));                         // Wache ist am Zug
+    mutate((c) => {
+      c.monsters[0].standees.push({ id: 's2', number: 2, elite: false, hp: 5, maxHp: 5, conditions: [] });
+      setCondition(c, c.monsters[0].standees[1], 'muddle');
+    });
+    toggleTurnDone(groupKey('g'));
+    expect(getState().combat!.monsters[0].standees[1].conditions).toContain('muddle');
+  });
+
+  it('vor dem Zug der Figur gesetzt: endet trotzdem am Ende ihres Zuges in dieser Runde', () => {
+    acting();
+    mutate((c) => setCondition(c, c.monsters[0].standees[0], 'muddle'));  // während Annas Zug
+    toggleTurnDone(charKey('a'));
+    toggleTurnDone(groupKey('g'));
+    expect(getState().combat!.monsters[0].standees[0].conditions).not.toContain('muddle');
+  });
 });
 
 describe('Initiativephase', () => {
