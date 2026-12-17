@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import type { Character, CombatCharacter } from '../../lib/types';
+import type { Character, Combat, CombatCharacter } from '../../lib/types';
 import { useStore } from '../../lib/store';
 import { HpBar, Stepper } from '../../components/ui';
 import DeckPanel from '../decks/DeckPanel';
 import ConditionToggles, { ActiveConditions } from './ConditionToggles';
 import HpAdjust from './HpAdjust';
 import InitiativeInput from './InitiativeInput';
-import { addLog, setCharacterDeck, toggleCondition, updateCombat } from './combatActions';
+import { addLog, applyHeal, conditionLabel, healLogText, setCharacterDeck, setCondition, updateCombat } from './combatActions';
 
 const DELTAS = [-1, -2, -3, -5, 1, 2];
 
@@ -19,11 +19,13 @@ export default function CharacterCombatCard({ cc, character, active, blessLimit,
   const [deckOpen, setDeckOpen] = useState(false);
   const [condOpen, setCondOpen] = useState(false);
 
-  const mutate = (fn: (t: CombatCharacter) => void) =>
+  const mutate = (fn: (t: CombatCharacter, c: Combat) => void) =>
     updateCombat((c) => {
       const t = c.characters.find((x) => x.characterId === cc.characterId);
-      if (t) fn(t);
+      if (t) fn(t, c);
     });
+
+  const heal = (amount: number) => mutate((t, c) => addLog(c, healLogText(name, t, applyHeal(t, amount))));
 
   const applyDelta = (d: number) =>
     updateCombat((c) => {
@@ -52,7 +54,7 @@ export default function CharacterCombatCard({ cc, character, active, blessLimit,
 
       <div className="col" style={{ gap: '.45rem' }}>
         <div className="hp-row"><HpBar hp={cc.hp} max={cc.maxHp} /></div>
-        <HpAdjust deltas={DELTAS} onDelta={applyDelta} />
+        <HpAdjust deltas={DELTAS} onDelta={applyDelta} onHeal={heal} />
         <div className="row cc-stats">
           <Stepper label="EP" value={cc.xpGained} min={0} size="sm"
             onChange={(v) => mutate((t) => { t.xpGained = v; })} />
@@ -83,7 +85,8 @@ export default function CharacterCombatCard({ cc, character, active, blessLimit,
         </div>
         {condOpen && (
           <ConditionToggles value={cc.conditions} compact
-            onToggle={(k) => mutate((t) => { t.conditions = toggleCondition(t.conditions, k); })} />
+            onToggle={(k) => mutate((t, c) => setCondition(c, t, k))}
+            onRefresh={(k) => mutate((t, c) => { setCondition(c, t, k, true); addLog(c, `${name}: ${conditionLabel(k)} erneut angewendet.`); })} />
         )}
         {deckOpen && (
           <DeckPanel deck={cc.deck} compact title={`Deck – ${name}`} blessLimit={blessLimit} curseLimit={curseLimit}

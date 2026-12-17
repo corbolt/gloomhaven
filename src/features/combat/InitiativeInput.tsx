@@ -37,7 +37,7 @@ export default function InitiativeInput({ value, onChange, disabled }: {
       value={text}
       onChange={(e) => { setText(e.target.value); commit(e.target.value); }}
       onBlur={() => setText(value === null ? '' : String(value))}
-      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+      onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) e.currentTarget.blur(); }}
     />
   );
 }

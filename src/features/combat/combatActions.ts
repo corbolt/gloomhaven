@@ -1,5 +1,5 @@
 // Mutations-Helfer für den Kampf-Tracker. Alle Änderungen laufen über update().
-import type { AppState, Combat, Condition, ElementState, ModifierDeck } from '../../lib/types';
+import type { AppState, Combat, Condition, ConditionTiming, ElementState, ModifierDeck } from '../../lib/types';
 import { update } from '../../lib/store';
 import { uid } from '../../lib/uid';
 import { CONDITIONS } from '../../lib/rules';
@@ -22,6 +22,46 @@ export function nextElementState(st: ElementState): ElementState {
 
 export function toggleCondition(list: Condition[], cond: Condition): Condition[] {
   return list.includes(cond) ? list.filter((x) => x !== cond) : [...list, cond];
+}
+
+/** Nächster Wert des Kampf-Zählers. */
+function tick(c: Combat): number {
+  c.seq = (c.seq ?? 0) + 1;
+  return c.seq;
+}
+
+/**
+ * Zustand an- oder ausschalten und den Zeitpunkt merken.
+ * Mit refresh=true wird ein aktiver Zustand erneut angewendet (Dauer verlängert) statt entfernt.
+ */
+export function setCondition(c: Combat, f: Figure, cond: Condition, refresh = false): void {
+  if (f.conditions.includes(cond) && !refresh) {
+    f.conditions = f.conditions.filter((x) => x !== cond);
+    if (f.condSince) delete f.condSince[cond];
+    return;
+  }
+  if (!f.conditions.includes(cond)) f.conditions = [...f.conditions, cond];
+  f.condSince = { ...f.condSince, [cond]: tick(c) };
+}
+
+/**
+ * Heilung nach Gloomhaven-Regeln: Gift wird entfernt und verhindert die Heilung,
+ * Wunde wird entfernt und die Heilung wirkt normal. Gibt die tatsächlich geheilten TP zurück.
+ */
+export function applyHeal(f: Figure, amount: number): { healed: number; removed: Condition[] } {
+  const removed = f.conditions.filter((k) => k === 'poison' || k === 'wound');
+  const poisoned = f.conditions.includes('poison');
+  f.conditions = f.conditions.filter((k) => k !== 'poison' && k !== 'wound');
+  if (f.condSince) { delete f.condSince.poison; delete f.condSince.wound; }
+  const before = f.hp;
+  if (!poisoned) f.hp = Math.min(f.maxHp, f.hp + Math.max(0, amount));
+  return { healed: f.hp - before, removed };
+}
+
+export function healLogText(label: string, f: Figure, r: { healed: number; removed: Condition[] }): string {
+  const parts = [r.healed > 0 ? `+${r.healed} geheilt` : 'Heilung ohne TP-Gewinn'];
+  if (r.removed.length) parts.push(`${r.removed.map(conditionLabel).join(' und ')} entfernt`);
+  return `${label}: ${parts.join(', ')} (${f.hp}/${f.maxHp})`;
 }
 
 export function clampInitiative(v: number | null): number | null {
@@ -58,7 +98,10 @@ export function endRound(): void {
     const md = endOfRound(c.monsterDeck);
     if (md !== c.monsterDeck) shuffled.push('monster');
     c.monsterDeck = md;
-    c.monsters = c.monsters.map((g) => ({ ...g, initiative: null }));
+    c.monsters = c.monsters.map((g) => ({
+      ...g, initiative: null, standees: g.standees.map((st) => ({ ...st, turnStartSeq: undefined })),
+    }));
+    c.characters = c.characters.map((ch) => ({ ...ch, turnStartSeq: undefined }));
     c.doneTurns = [];
     addLog(c, `Runde ${c.round} beendet${shuffled.length ? ` – ${shuffled.length} Deck(s) neu gemischt` : ''}.`);
     c.round += 1;
@@ -67,9 +110,9 @@ export function endRound(): void {
 }
 
 /** Zustände, die am Ende des nächsten eigenen Zuges enden. */
-export const EXPIRING_CONDITIONS: Condition[] = ['stun', 'immobilize', 'disarm', 'muddle', 'invisible', 'strengthen'];
+export const EXPIRING_CONDITIONS: Condition[] = CONDITIONS.filter((x) => x.expires).map((x) => x.key);
 
-interface Figure { hp: number; maxHp: number; conditions: Condition[] }
+export interface Figure extends ConditionTiming { hp: number; maxHp: number; conditions: Condition[] }
 
 /** Alle Figuren (Charakter bzw. lebende Aufsteller einer Gruppe) zu einem Zug-Schlüssel. */
 function figuresFor(c: Combat, s: AppState, key: string): { label: string; f: Figure }[] {
@@ -88,29 +131,29 @@ function figuresFor(c: Combat, s: AppState, key: string): { label: string; f: Fi
   return [];
 }
 
-/** Zugende: auslaufende Zustände entfernen. */
+/**
+ * Zugende: Zustände mit Dauer „bis Ende des nächsten Zuges“ entfernen – aber nur, wenn sie
+ * schon vor Beginn dieses Zuges bestanden. Während des eigenen Zuges gesetzte Zustände
+ * bleiben bis zum Ende des folgenden Zuges (Spielanleitung S. 22–23).
+ */
 export function applyEndOfTurn(c: Combat, s: AppState, key: string): void {
   for (const { label, f } of figuresFor(c, s, key)) {
-    const expired = f.conditions.filter((k) => EXPIRING_CONDITIONS.includes(k));
+    // Ohne gemerkten Zugbeginn (z. B. Zug außer der Reihe abgehakt) gilt: Zug beginnt jetzt.
+    const start = f.turnStartSeq ?? tick(c);
+    const expired = f.conditions.filter((k) => EXPIRING_CONDITIONS.includes(k) && (f.condSince?.[k] ?? 0) < start);
+    f.turnStartSeq = undefined;
     if (!expired.length) continue;
-    f.conditions = f.conditions.filter((k) => !EXPIRING_CONDITIONS.includes(k));
+    f.conditions = f.conditions.filter((k) => !expired.includes(k));
+    if (f.condSince) for (const k of expired) delete f.condSince[k];
     addLog(c, `${label}: ${expired.map(conditionLabel).join(', ')} endet.`);
   }
 }
 
-/** Zugbeginn: Regeneration (heilt 1, entfernt Wunde/Gift), danach Wunde (1 Schaden). */
+/** Zugbeginn: Zeitpunkt merken, dann Wunde (1 Schaden). */
 export function applyStartOfTurn(c: Combat, s: AppState, key: string): void {
+  const start = tick(c);
   for (const { label, f } of figuresFor(c, s, key)) {
-    if (f.conditions.includes('regenerate')) {
-      const poisoned = f.conditions.includes('poison');
-      const removed = f.conditions.filter((k) => k === 'wound' || k === 'poison');
-      f.conditions = f.conditions.filter((k) => k !== 'wound' && k !== 'poison');
-      const before = f.hp;
-      if (!poisoned) f.hp = Math.min(f.maxHp, f.hp + 1);
-      const parts = [`Regeneration heilt ${f.hp - before}`];
-      if (removed.length) parts.push(`${removed.map(conditionLabel).join(' und ')} entfernt`);
-      addLog(c, `${label}: ${parts.join(', ')} (${f.hp}/${f.maxHp}).`);
-    }
+    f.turnStartSeq = start;
     if (f.conditions.includes('wound') && f.hp > 0) {
       f.hp = Math.max(0, f.hp - 1);
       addLog(c, `${label}: 1 Schaden durch Wunde (${f.hp}/${f.maxHp})${f.hp === 0 ? ' – besiegt?' : ''}.`);
@@ -118,7 +161,7 @@ export function applyStartOfTurn(c: Combat, s: AppState, key: string): void {
   }
 }
 
-function conditionLabel(k: Condition): string {
+export function conditionLabel(k: Condition): string {
   return CONDITIONS.find((x) => x.key === k)?.label ?? k;
 }
 

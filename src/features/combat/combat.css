@@ -168,3 +168,4 @@
 .standee-list { display: grid; gap: .45rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 .standee { padding: .4rem .45rem; gap: .35rem; }
 .standee-num { width: 1.8rem; height: 1.8rem; }
+.cond-refresh { grid-column: 1 / -1; flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin-top: .15rem; }

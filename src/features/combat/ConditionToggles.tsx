@@ -1,9 +1,13 @@
 import type { Condition } from '../../lib/types';
 import { CONDITIONS } from '../../lib/rules';
 
-export default function ConditionToggles({ value, onToggle, compact }: {
-  value: Condition[]; onToggle: (c: Condition) => void; compact?: boolean;
+export default function ConditionToggles({ value, onToggle, onRefresh, compact }: {
+  value: Condition[]; onToggle: (c: Condition) => void;
+  /** Aktiven Zustand erneut anwenden (verlängert die Dauer). */
+  onRefresh?: (c: Condition) => void;
+  compact?: boolean;
 }) {
+  const refreshable = CONDITIONS.filter((c) => c.expires && value.includes(c.key));
   return (
     <div className={`cond-list ${compact ? 'compact' : ''}`}>
       {CONDITIONS.map((c) => {
@@ -23,6 +27,17 @@ export default function ConditionToggles({ value, onToggle, compact }: {
           </button>
         );
       })}
+      {onRefresh && refreshable.length > 0 && (
+        <div className="cond-refresh">
+          <span className="small muted">Erneut angewendet (Dauer verlängern):</span>
+          {refreshable.map((c) => (
+            <button key={c.key} type="button" className="btn btn-sm" onClick={() => onRefresh(c.key)}
+              title={`${c.label} erneut anwenden – endet dann erst am Ende des nächsten Zuges`}>
+              ↻ {c.label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

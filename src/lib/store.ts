@@ -4,8 +4,8 @@
 // WICHTIG: Selektoren müssen bestehende Referenzen zurückgeben (kein .map/.filter/{...} im Selektor),
 // sonst Endlosschleife in useSyncExternalStore. Ableitungen mit useMemo außerhalb berechnen.
 import { useSyncExternalStore } from 'react';
-import type { AppState, Character, Combat, ModifierDeck } from './types';
-import { DEFAULT_CLASSES, baseDeckCards } from './rules';
+import type { AppState, Character, Combat, Condition, ModifierDeck } from './types';
+import { CONDITION_KEYS, DEFAULT_CLASSES, baseDeckCards } from './rules';
 import { uid } from './uid';
 
 const KEY = 'gloomhaven-companion-v1';
@@ -49,8 +49,13 @@ function normalizeCombat(c: unknown): Combat | null {
   if (!combat.characters.every((ch) => isObj(ch) && isDeck(ch.deck) && Array.isArray(ch.conditions))) return null;
   if (!combat.monsters.every((g) => isObj(g) && Array.isArray(g.standees)
     && g.standees.every((st) => isObj(st) && Array.isArray(st.conditions)))) return null;
+  // Unbekannte Zustände (z. B. aus älteren Versionen) verwerfen.
+  const known = (list: unknown[]) => list.filter((k): k is Condition => CONDITION_KEYS.includes(k as Condition));
+  for (const ch of combat.characters) ch.conditions = known(ch.conditions);
+  for (const g of combat.monsters) for (const st of g.standees) st.conditions = known(st.conditions);
   return {
     ...combat,
+    seq: typeof combat.seq === 'number' ? combat.seq : 0,
     log: arr(combat.log, []),
     doneTurns: arr(combat.doneTurns, []),
     round: typeof combat.round === 'number' ? combat.round : 1,

@@ -63,11 +63,20 @@ export interface Character {
 export type ElementName = 'fire' | 'ice' | 'air' | 'earth' | 'light' | 'dark';
 export type ElementState = 'inert' | 'waning' | 'strong';
 
+/** Zustände aus Gloomhaven (1. Edition). Segen/Fluch laufen über die Modifikatordecks. */
 export type Condition =
   | 'poison' | 'wound' | 'immobilize' | 'disarm' | 'stun' | 'muddle'
-  | 'invisible' | 'strengthen' | 'regenerate' | 'ward' | 'brittle' | 'bane';
+  | 'invisible' | 'strengthen';
 
-export interface CombatCharacter {
+/** Gemeinsame Zustands-Buchhaltung für Charaktere und Aufsteller im Kampf. */
+export interface ConditionTiming {
+  /** Kampf-Zähler (Combat.seq) zum Zeitpunkt, an dem der Zustand gesetzt wurde. */
+  condSince?: Partial<Record<Condition, number>>;
+  /** Kampf-Zähler zu Beginn des aktuellen Zuges dieser Figur; undefined außerhalb des eigenen Zuges. */
+  turnStartSeq?: number;
+}
+
+export interface CombatCharacter extends ConditionTiming {
   characterId: Id;
   hp: number;
   maxHp: number;
@@ -79,7 +88,7 @@ export interface CombatCharacter {
   deck: ModifierDeck;
 }
 
-export interface MonsterStandee {
+export interface MonsterStandee extends ConditionTiming {
   id: Id;
   number: number;
   elite: boolean;
@@ -116,6 +125,8 @@ export interface Combat {
   log: CombatLogEntry[];
   /** Zug-Schlüssel (siehe TurnOrder), die in dieser Runde bereits gehandelt haben. */
   doneTurns: string[];
+  /** Monoton steigender Zähler, um die Reihenfolge von Zustand-Setzen und Zugbeginn zu bestimmen. */
+  seq?: number;
   startedAt: number;
 }
 

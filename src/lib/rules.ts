@@ -63,20 +63,33 @@ export const ELEMENTS: { key: ElementName; label: string; color: string; icon: s
   { key: 'dark', label: 'Dunkel', color: '#5b4a8a', icon: '🌑' },
 ];
 
-export const CONDITIONS: { key: Condition; label: string; short: string; hint: string; icon: string; positive?: boolean }[] = [
-  { key: 'poison', short: 'Gift', hint: 'Angriffe gegen das Ziel +1; Heilung entfernt Gift statt zu heilen', label: 'Gift', icon: '☠️' },
-  { key: 'wound', short: 'Wunde', hint: '1 Schaden zu Beginn jedes eigenen Zugs; Heilung entfernt es', label: 'Wunde', icon: '🩸' },
-  { key: 'immobilize', short: 'Gebunden', hint: 'Kann sich bis zum Ende des nächsten Zugs nicht bewegen', label: 'Bewegungsunfähig', icon: '⛓️' },
-  { key: 'disarm', short: 'Entwaffnet', hint: 'Kann bis zum Ende des nächsten Zugs nicht angreifen', label: 'Entwaffnet', icon: '🚫' },
-  { key: 'stun', short: 'Betäubt', hint: 'Kann im nächsten Zug keine Aktionen ausführen', label: 'Betäubt', icon: '💫' },
-  { key: 'muddle', short: 'Verwirrt', hint: 'Greift bis zum Ende des nächsten Zugs mit Nachteil an', label: 'Verwirrt', icon: '❓' },
-  { key: 'brittle', short: 'Spröde', hint: 'Der nächste erlittene Schaden wird verdoppelt', label: 'Spröde', icon: '🧊' },
-  { key: 'bane', short: 'Verderben', hint: 'Erleidet am Ende des nächsten Zugs 10 Schaden', label: 'Verderben', icon: '💀' },
-  { key: 'invisible', short: 'Unsichtbar', hint: 'Kann von Gegnern nicht als Ziel gewählt werden', label: 'Unsichtbar', icon: '👻', positive: true },
-  { key: 'strengthen', short: 'Gestärkt', hint: 'Greift bis zum Ende des nächsten Zugs mit Vorteil an', label: 'Gestärkt', icon: '💪', positive: true },
-  { key: 'regenerate', short: 'Regen.', hint: 'Heilt 1 zu Beginn jedes eigenen Zugs', label: 'Regeneration', icon: '💚', positive: true },
-  { key: 'ward', short: 'Schutz', hint: 'Der nächste erlittene Schaden wird halbiert', label: 'Schutz', icon: '🛡️', positive: true },
+/**
+ * Zustände nach den Regeln von Gloomhaven (1. Edition, deutsche Spielanleitung S. 22–23).
+ * expires: endet am Ende des nächsten Zuges der Figur. Wird der Zustand während des
+ * eigenen Zuges gesetzt, zählt dieser Zug nicht – er endet erst am Ende des folgenden Zuges.
+ */
+export const CONDITIONS: {
+  key: Condition; label: string; short: string; hint: string; icon: string; positive?: boolean; expires?: boolean;
+}[] = [
+  { key: 'poison', label: 'Gift', short: 'Gift', icon: '☠️',
+    hint: 'Alle Gegner erhalten +1 Angriff gegen die Figur. Eine Heilung entfernt das Gift, heilt aber keine TP.' },
+  { key: 'wound', label: 'Wunde', short: 'Wunde', icon: '🩸',
+    hint: 'Zu Beginn jedes eigenen Zuges 1 Schaden. Eine Heilung entfernt die Wunde und heilt dann normal (mit Gift zusammen: beide weg, keine TP).' },
+  { key: 'immobilize', label: 'Lähmung', short: 'Lähmung', icon: '⛓️', expires: true,
+    hint: 'Kann keine Bewegungsfertigkeiten ausführen. Endet am Ende ihres nächsten Zuges.' },
+  { key: 'disarm', label: 'Entwaffnen', short: 'Entwaffnen', icon: '🚫', expires: true,
+    hint: 'Kann keine Angriffsfertigkeiten ausführen. Endet am Ende ihres nächsten Zuges.' },
+  { key: 'stun', label: 'Betäubung', short: 'Betäubung', icon: '💫', expires: true,
+    hint: 'Kann keine Fertigkeiten ausführen und keine Gegenstände nutzen (Charaktere dürfen lang rasten; Karten werden trotzdem gespielt und abgeworfen). Endet am Ende ihres nächsten Zuges.' },
+  { key: 'muddle', label: 'Verwirrung', short: 'Verwirrung', icon: '❓', expires: true,
+    hint: 'Alle Angriffe mit Nachteil. Endet am Ende ihres nächsten Zuges.' },
+  { key: 'invisible', label: 'Unsichtbar', short: 'Unsichtbar', icon: '👻', positive: true, expires: true,
+    hint: 'Kann von Gegnern weder fokussiert noch anvisiert werden; Monster behandeln sie wie ein Hindernis. Endet am Ende ihres nächsten Zuges.' },
+  { key: 'strengthen', label: 'Stärkung', short: 'Stärkung', icon: '💪', positive: true, expires: true,
+    hint: 'Alle Angriffe mit Vorteil. Endet am Ende ihres nächsten Zuges.' },
 ];
+
+export const CONDITION_KEYS: Condition[] = CONDITIONS.map((c) => c.key);
 
 function card(value: number, kind: ModifierCard['kind'] = 'number', extra: Partial<ModifierCard> = {}): ModifierCard {
   return { id: uid(), value, kind, ...extra };

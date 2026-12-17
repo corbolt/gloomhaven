@@ -20,8 +20,7 @@ export default function CharactersPage() {
   const visible = useMemo(
     () => characters
       .filter((c) => showRetired || !c.retired)
-      .slice()
-      .sort((a, b) => Number(a.retired) - Number(b.retired) || a.createdAt - b.createdAt),
+      .toSorted((a, b) => Number(a.retired) - Number(b.retired) || a.createdAt - b.createdAt),
     [characters, showRetired],
   );
   const combatIds = useMemo(() => new Set(combat?.characters.map((c) => c.characterId) ?? []), [combat]);

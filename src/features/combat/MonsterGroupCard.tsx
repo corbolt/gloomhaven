@@ -11,7 +11,7 @@ export default function MonsterGroupCard({ group, active }: { group: MonsterGrou
   const [num, setNum] = useState<number | ''>('');
   const nextNum = num !== '' && free.includes(num) ? num : free[0];
   const sorted = useMemo(
-    () => group.standees.slice().sort((a, b) => Number(b.elite) - Number(a.elite) || a.number - b.number),
+    () => group.standees.toSorted((a, b) => Number(b.elite) - Number(a.elite) || a.number - b.number),
     [group.standees],
   );
 

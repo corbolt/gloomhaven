@@ -51,7 +51,7 @@ export default function CreateCharacterModal({ open, onClose, onCreated }: {
       <label>
         Name
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name des Charakters"
-          autoFocus onKeyDown={(e) => e.key === 'Enter' && create()} />
+          data-autofocus onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) create(); }} />
       </label>
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <label style={{ flex: 1 }}>

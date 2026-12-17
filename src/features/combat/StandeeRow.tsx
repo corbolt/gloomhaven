@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import type { MonsterStandee } from '../../lib/types';
+import type { Combat, MonsterStandee } from '../../lib/types';
 import { HpBar } from '../../components/ui';
 import ConditionToggles, { ActiveConditions } from './ConditionToggles';
 import HpAdjust from './HpAdjust';
-import { addLog, toggleCondition, updateCombat } from './combatActions';
+import { addLog, applyHeal, conditionLabel as conditionText, healLogText, setCondition, updateCombat } from './combatActions';
 
 const DELTAS = [-1, -2, -3, -5, 1];
 
@@ -14,11 +14,13 @@ export default function StandeeRow({ groupId, groupName, standee }: {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const label = `${groupName} #${standee.number}${standee.elite ? ' (Elite)' : ''}`;
 
-  const mutate = (fn: (s: MonsterStandee, log: (t: string) => void) => void) =>
+  const mutate = (fn: (s: MonsterStandee, log: (t: string) => void, c: Combat) => void) =>
     updateCombat((c) => {
       const s = c.monsters.find((g) => g.id === groupId)?.standees.find((x) => x.id === standee.id);
-      if (s) fn(s, (t) => addLog(c, t));
+      if (s) fn(s, (t) => addLog(c, t), c);
     });
+
+  const heal = (amount: number) => mutate((s, log) => log(healLogText(label, s, applyHeal(s, amount))));
 
   const applyDelta = (d: number) =>
     mutate((s, log) => {
@@ -60,10 +62,11 @@ export default function StandeeRow({ groupId, groupName, standee }: {
             title="Aufsteller entfernen" aria-label="Aufsteller entfernen">✕</button>
         )}
       </div>
-      <HpAdjust deltas={DELTAS} onDelta={applyDelta} />
+      <HpAdjust deltas={DELTAS} onDelta={applyDelta} onHeal={heal} />
       {showCond && (
         <ConditionToggles value={standee.conditions} compact
-          onToggle={(k) => mutate((s) => { s.conditions = toggleCondition(s.conditions, k); })} />
+          onToggle={(k) => mutate((s, _l, c) => setCondition(c, s, k))}
+          onRefresh={(k) => mutate((s, log, c) => { setCondition(c, s, k, true); log(`${label}: ${conditionText(k)} erneut angewendet.`); })} />
       )}
     </div>
   );

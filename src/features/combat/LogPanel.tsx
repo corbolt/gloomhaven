@@ -17,7 +17,7 @@ export default function LogPanel({ log }: { log: CombatLogEntry[] }) {
         <p className="muted small">Noch keine Einträge.</p>
       ) : (
         <ul className="combat-log">
-          {log.slice().reverse().map((e) => (
+          {log.toReversed().map((e) => (
             <li key={e.id}><span className="badge">R{e.round}</span> {e.text}</li>
           ))}
         </ul>

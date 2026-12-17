@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { AppState, Combat } from '../../lib/types';
 import { initialState, normalizeState } from '../../lib/store';
-import { applyEndOfTurn, applyStartOfTurn, activeTurnKey } from './combatActions';
+import { applyEndOfTurn, applyHeal, applyStartOfTurn, activeTurnKey, endRound, setCondition, startActingPhase, toggleTurnDone } from './combatActions';
+import { getState, setState } from '../../lib/store';
 import { charKey, groupKey } from './TurnOrder';
 
 function setup(): { s: AppState; c: Combat } {
@@ -13,7 +14,7 @@ function setup(): { s: AppState; c: Combat } {
     elements: { fire: 'inert', ice: 'inert', air: 'inert', earth: 'inert', light: 'inert', dark: 'inert' },
     characters: [{ characterId: 'a', hp: 5, maxHp: 10, xpGained: 0, loot: 0, initiative: 10, conditions: ['wound', 'stun', 'poison'], exhausted: false, deck }],
     monsters: [{ id: 'g', name: 'Wache', normalMaxHp: 5, eliteMaxHp: 8, initiative: 20, standees: [
-      { id: 's1', number: 1, elite: false, hp: 3, maxHp: 5, conditions: ['regenerate', 'wound'] },
+      { id: 's1', number: 1, elite: false, hp: 3, maxHp: 5, conditions: ['wound'] },
     ] }],
     monsterDeck: deck, log: [], doneTurns: [], startedAt: 0,
   };
@@ -26,13 +27,6 @@ describe('Zustands-Timing', () => {
     const { s, c } = setup();
     applyStartOfTurn(c, s, charKey('a'));
     expect(c.characters[0].hp).toBe(4);
-  });
-
-  it('Regeneration heilt und entfernt Wunde', () => {
-    const { s, c } = setup();
-    applyStartOfTurn(c, s, groupKey('g'));
-    expect(c.monsters[0].standees[0].hp).toBe(4);
-    expect(c.monsters[0].standees[0].conditions).toEqual(['regenerate']);
   });
 
   it('Betäubung endet am Zugende, Gift bleibt', () => {
@@ -49,7 +43,128 @@ describe('Zustands-Timing', () => {
   });
 });
 
+describe('Zustandsdauer (Ende des nächsten Zuges)', () => {
+  it('vor dem Zug gesetzt: endet am Ende dieses Zuges', () => {
+    const { s, c } = setup();
+    const m = c.monsters[0].standees[0];
+    setCondition(c, m, 'disarm');               // z. B. Charakter (Ini 10) entwaffnet das Monster (Ini 20)
+    applyStartOfTurn(c, s, groupKey('g'));
+    applyEndOfTurn(c, s, groupKey('g'));
+    expect(m.conditions).not.toContain('disarm');
+  });
+
+  it('während des eigenen Zuges gesetzt: bleibt bis zum Ende des folgenden Zuges', () => {
+    const { s, c } = setup();
+    const m = c.monsters[0].standees[0];
+    applyStartOfTurn(c, s, groupKey('g'));
+    setCondition(c, m, 'disarm');               // z. B. durch Vergeltung während des Monsterzugs
+    applyEndOfTurn(c, s, groupKey('g'));
+    expect(m.conditions).toContain('disarm');   // nicht schon jetzt entfernt
+    applyStartOfTurn(c, s, groupKey('g'));      // nächste Runde
+    applyEndOfTurn(c, s, groupKey('g'));
+    expect(m.conditions).not.toContain('disarm');
+  });
+
+  it('nach dem eigenen Zug gesetzt: übersteht das Rundenende und endet nach dem nächsten Zug', () => {
+    const { s, c } = setup();
+    const ch = c.characters[0];
+    ch.conditions = [];
+    applyStartOfTurn(c, s, charKey('a'));
+    applyEndOfTurn(c, s, charKey('a'));
+    setCondition(c, ch, 'strengthen');
+    applyStartOfTurn(c, s, charKey('a'));
+    expect(ch.conditions).toContain('strengthen');
+    applyEndOfTurn(c, s, charKey('a'));
+    expect(ch.conditions).not.toContain('strengthen');
+  });
+
+  it('erneut anwenden verlängert die Dauer', () => {
+    const { s, c } = setup();
+    const m = c.monsters[0].standees[0];
+    setCondition(c, m, 'muddle');
+    applyStartOfTurn(c, s, groupKey('g'));
+    setCondition(c, m, 'muddle', true);         // während des Zuges erneut angewendet
+    applyEndOfTurn(c, s, groupKey('g'));
+    expect(m.conditions).toContain('muddle');
+  });
+
+  it('Gift und Wunde enden nicht am Zugende', () => {
+    const { s, c } = setup();
+    applyStartOfTurn(c, s, charKey('a'));
+    applyEndOfTurn(c, s, charKey('a'));
+    expect(c.characters[0].conditions).toEqual(['wound', 'poison']);
+  });
+
+  it('Rundenende entfernt keine Zustände', () => {
+    const { c } = setup();
+    setState({ ...getState(), combat: c });
+    const m = c.monsters[0].standees[0];
+    setCondition(c, m, 'disarm');
+    setState({ ...getState(), combat: c });
+    endRound();
+    expect(getState().combat!.monsters[0].standees[0].conditions).toContain('disarm');
+  });
+
+  it('Ablauf über die Zugreihenfolge: Entwaffnen im eigenen Zug bleibt bis zum nächsten Zugende', () => {
+    const { s, c } = setup();
+    c.characters[0].conditions = [];
+    c.phase = 'initiative';
+    setState({ ...s, combat: c });
+    startActingPhase();                          // Anna (10) ist am Zug
+    toggleTurnDone(charKey('a'));                // jetzt Wache (20)
+    // Während des Monsterzugs wird die Wache entwaffnet:
+    const st1 = getState();
+    const m1 = st1.combat!.monsters[0].standees[0];
+    setCondition(st1.combat!, m1, 'disarm');
+    setState(structuredClone(st1));
+    toggleTurnDone(groupKey('g'));
+    expect(getState().combat!.monsters[0].standees[0].conditions).toContain('disarm');
+    endRound();
+    const st2 = getState();
+    st2.combat!.characters[0].initiative = 10; st2.combat!.monsters[0].initiative = 20;
+    setState(structuredClone(st2));
+    startActingPhase();
+    toggleTurnDone(charKey('a'));
+    toggleTurnDone(groupKey('g'));
+    expect(getState().combat!.monsters[0].standees[0].conditions).not.toContain('disarm');
+  });
+});
+
+describe('Heilung', () => {
+  it('Wunde: wird entfernt, Heilung wirkt normal', () => {
+    const f = { hp: 3, maxHp: 10, conditions: ['wound'] as ('wound' | 'poison')[] };
+    expect(applyHeal(f, 2)).toEqual({ healed: 2, removed: ['wound'] });
+    expect(f.hp).toBe(5);
+    expect(f.conditions).toEqual([]);
+  });
+
+  it('Gift: wird entfernt, keine TP', () => {
+    const f = { hp: 3, maxHp: 10, conditions: ['poison'] as ('wound' | 'poison')[] };
+    expect(applyHeal(f, 3).healed).toBe(0);
+    expect(f.hp).toBe(3);
+    expect(f.conditions).toEqual([]);
+  });
+
+  it('Gift und Wunde: beide entfernt, keine TP', () => {
+    const f = { hp: 3, maxHp: 10, conditions: ['wound', 'poison'] as ('wound' | 'poison')[] };
+    expect(applyHeal(f, 3)).toEqual({ healed: 0, removed: ['wound', 'poison'] });
+    expect(f.hp).toBe(3);
+  });
+
+  it('nicht über max. TP', () => {
+    const f = { hp: 9, maxHp: 10, conditions: [] };
+    expect(applyHeal(f, 5).healed).toBe(1);
+  });
+});
+
 describe('normalizeState', () => {
+  it('verwirft unbekannte Zustände aus älteren Versionen', () => {
+    const { s, c } = setup();
+    (c.characters[0].conditions as string[]).push('regenerate');
+    const st = normalizeState(JSON.parse(JSON.stringify({ ...s, combat: c })));
+    expect(st.combat!.characters[0].conditions).toEqual(['wound', 'stun', 'poison']);
+  });
+
   it('ergänzt fehlende Felder und verwirft kaputten Kampf', () => {
     const st = normalizeState({ version: 1, characters: [{ id: 'a', name: 'A' }], combat: {} });
     expect(st.characters[0].perks).toEqual([]);

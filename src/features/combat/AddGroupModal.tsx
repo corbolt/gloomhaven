@@ -92,7 +92,7 @@ export default function AddGroupModal({ open, onClose, scenarioLevel }: {
         <>
           <label>
             Name
-            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Banditenwache" />
+            <input data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Banditenwache" />
           </label>
           <div className="row">
             <label>

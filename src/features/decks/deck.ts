@@ -150,6 +150,7 @@ export function resolveApplied(
 ): ModifierCard[] {
   if (mode === 'normal') return [...rolling, ...finals];
   const counted = mode === 'advantage' ? rolling : [];
+  // Bewusst slice().sort() statt toSorted(): die Tests laufen unter Node 18 (kein toSorted).
   const sorted = finals.slice().sort((x, y) => finalScore(y, counted, base) - finalScore(x, counted, base));
   const pick = mode === 'advantage' ? sorted[0] : sorted[sorted.length - 1];
   return [...counted, ...(pick ? [pick] : [])];

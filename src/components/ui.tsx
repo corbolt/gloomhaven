@@ -1,5 +1,5 @@
 // Gemeinsame UI-Bausteine. Styling über Klassen aus src/index.css.
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 export function Stepper({
   value, onChange, min = -Infinity, max = Infinity, step = 1, label, size = 'md',
@@ -20,40 +20,56 @@ export function Stepper({
   );
 }
 
-/** Stapel der offenen Modals: nur das oberste reagiert auf Escape. */
-const modalStack: object[] = [];
+/** Klick außerhalb schließen, wo `closedby="any"` fehlt (Safari): Druck und Loslassen außerhalb prüfen. */
+const supportsClosedBy = typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype;
+function outside(e: PointerEvent | React.PointerEvent, d: HTMLDialogElement) {
+  const r = d.getBoundingClientRect();
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+}
 
+/**
+ * Modaler Dialog auf Basis des nativen <dialog> (showModal): Der Browser übernimmt
+ * Fokusführung, inaktive Seite, Esc/Zurück-Geste und Fokus-Rückgabe.
+ */
 export function Modal({ open, onClose, title, children, footer }: {
   open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode;
 }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   const onCloseRef = useRef(onClose);
+  const pressedOutside = useRef(false);
   useEffect(() => { onCloseRef.current = onClose; });
   useEffect(() => {
-    if (!open) return;
-    const token = {};
-    modalStack.push(token);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && modalStack[modalStack.length - 1] === token) onCloseRef.current();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      const i = modalStack.indexOf(token);
-      if (i >= 0) modalStack.splice(i, 1);
-    };
+    const d = ref.current;
+    if (!open || !d) return;
+    if (!d.open) {
+      d.showModal();
+      // Reacts autoFocus läuft vor showModal() und ginge verloren: Startfokus hier setzen.
+      d.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    }
+    const onDialogClose = () => onCloseRef.current();
+    d.addEventListener('close', onDialogClose);
+    return () => d.removeEventListener('close', onDialogClose);
   }, [open]);
   if (!open) return null;
   return (
-    <div className="modal-backdrop" onMouseDown={onClose}>
-      <div className="modal" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <h2>{title}</h2>
-          <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Schließen">✕</button>
-        </div>
-        <div className="modal-body">{children}</div>
-        {footer && <div className="modal-foot">{footer}</div>}
+    <dialog
+      ref={ref}
+      className="modal"
+      aria-labelledby={titleId}
+      {...({ closedby: 'any' } as Record<string, string>)}
+      onPointerDown={supportsClosedBy ? undefined : (e) => { pressedOutside.current = outside(e, e.currentTarget); }}
+      onPointerUp={supportsClosedBy ? undefined : (e) => {
+        if (pressedOutside.current && outside(e, e.currentTarget)) e.currentTarget.close();
+      }}
+    >
+      <div className="modal-head">
+        <h1 id={titleId} className="modal-title">{title}</h1>
+        <button type="button" className="btn btn-ghost btn-icon" onClick={() => ref.current?.close()} aria-label="Schließen">✕</button>
       </div>
-    </div>
+      <div className="modal-body">{children}</div>
+      {footer && <div className="modal-foot">{footer}</div>}
+    </dialog>
   );
 }
 
@@ -91,6 +107,6 @@ export function NumberField({ value, onChange, min = 0, max = 999, className, st
     <input type="number" inputMode="numeric" min={min} max={max} value={text} className={className} style={style}
       aria-label={ariaLabel}
       onChange={(e) => setText(e.target.value)} onBlur={commit}
-      onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} />
+      onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) commit(); }} />
   );
 }
