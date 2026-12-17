@@ -3,7 +3,7 @@ import type { Character, CombatCharacter } from '../../lib/types';
 import { useStore } from '../../lib/store';
 import { HpBar, Stepper } from '../../components/ui';
 import DeckPanel from '../decks/DeckPanel';
-import ConditionToggles from './ConditionToggles';
+import ConditionToggles, { ActiveConditions } from './ConditionToggles';
 import HpAdjust from './HpAdjust';
 import InitiativeInput from './InitiativeInput';
 import { addLog, setCharacterDeck, toggleCondition, updateCombat } from './combatActions';
@@ -17,6 +17,7 @@ export default function CharacterCombatCard({ cc, character, active, blessLimit,
   const cls = classes.find((c) => c.id === character?.classId);
   const name = character?.name ?? 'Unbekannt';
   const [deckOpen, setDeckOpen] = useState(false);
+  const [condOpen, setCondOpen] = useState(false);
 
   const mutate = (fn: (t: CombatCharacter) => void) =>
     updateCombat((c) => {
@@ -42,29 +43,34 @@ export default function CharacterCombatCard({ cc, character, active, blessLimit,
         <span className="setup-char-dot" style={{ background: cls?.color ?? 'var(--accent)' }} />
         <h3 style={{ margin: 0 }}>{name}</h3>
         <span className="muted small">{cls?.name}</span>
+        <ActiveConditions value={cc.conditions} />
         <span className="spacer" />
         {active && <span className="badge turn-badge">am Zug</span>}
         <InitiativeInput value={cc.initiative} disabled={cc.exhausted}
           onChange={(v) => mutate((t) => { t.initiative = v; })} />
       </div>
 
-      <div className="col" style={{ gap: '.6rem' }}>
-        <div className="row hp-row">
-          <div className="spacer"><HpBar hp={cc.hp} max={cc.maxHp} /></div>
-          <Stepper value={cc.hp} min={0} max={cc.maxHp} size="lg"
-            onChange={(v) => mutate((t) => { t.hp = Math.max(0, Math.min(t.maxHp, v)); })} />
-        </div>
+      <div className="col" style={{ gap: '.45rem' }}>
+        <div className="hp-row"><HpBar hp={cc.hp} max={cc.maxHp} /></div>
         <HpAdjust deltas={DELTAS} onDelta={applyDelta} />
-        <div className="row">
+        <div className="row cc-stats">
           <Stepper label="EP" value={cc.xpGained} min={0} size="sm"
             onChange={(v) => mutate((t) => { t.xpGained = v; })} />
           <Stepper label="Beute" value={cc.loot} min={0} size="sm"
             onChange={(v) => mutate((t) => { t.loot = v; })} />
         </div>
-        <ConditionToggles value={cc.conditions} compact
-          onToggle={(k) => mutate((t) => { t.conditions = toggleCondition(t.conditions, k); })} />
-        <div className="row">
-          <button type="button" className={`btn btn-sm ${cc.exhausted ? 'btn-danger' : ''}`}
+        <div className="row cc-toggles">
+          <button type="button" className={`btn btn-sm ${condOpen ? 'btn-primary' : ''}`}
+            onClick={() => setCondOpen((o) => !o)} aria-expanded={condOpen}>
+            Zustände{cc.conditions.length ? ` (${cc.conditions.length})` : ''} {condOpen ? '▲' : '▼'}
+          </button>
+          <button type="button" className={`btn btn-sm ${deckOpen ? 'btn-primary' : ''}`}
+            onClick={() => setDeckOpen((o) => !o)} aria-expanded={deckOpen}>
+            🃏 Deck {deckOpen ? '▲' : '▼'}
+            {cc.deck.needsShuffle && <span className="badge">mischen</span>}
+          </button>
+          <span className="spacer" />
+          <button type="button" className={`btn btn-sm ${cc.exhausted ? 'btn-danger' : 'btn-ghost'}`}
             onClick={() => updateCombat((c) => {
               const t = c.characters.find((x) => x.characterId === cc.characterId);
               if (!t) return;
@@ -74,12 +80,11 @@ export default function CharacterCombatCard({ cc, character, active, blessLimit,
             })}>
             {cc.exhausted ? '💤 Erschöpft' : 'Erschöpft?'}
           </button>
-          <span className="spacer" />
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setDeckOpen((o) => !o)}>
-            🃏 Modifikatoren {deckOpen ? '▲' : '▼'}
-            {cc.deck.needsShuffle && <span className="badge">mischen</span>}
-          </button>
         </div>
+        {condOpen && (
+          <ConditionToggles value={cc.conditions} compact
+            onToggle={(k) => mutate((t) => { t.conditions = toggleCondition(t.conditions, k); })} />
+        )}
         {deckOpen && (
           <DeckPanel deck={cc.deck} compact title={`Deck – ${name}`} blessLimit={blessLimit} curseLimit={curseLimit}
             onChange={(deck) => setCharacterDeck(cc.characterId, deck)} />

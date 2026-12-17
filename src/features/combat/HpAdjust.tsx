@@ -17,16 +17,14 @@ export default function HpAdjust({ deltas, onDelta, trailing }: {
   };
 
   return (
-    <div className="hp-adjust">
-      <div className="standee-actions">
+    <div className="hp-adjust standee-actions">
         <span className="hp-adjust-label">TP</span>
         {deltas.map((d) => (
           <button key={d} type="button" className={`btn btn-sm ${d < 0 ? 'dmg-btn' : 'heal-btn'}`}
             title={d < 0 ? `${-d} Schaden` : `${d} heilen`}
             onClick={() => onDelta(d)}>{d > 0 ? `+${d}` : d}</button>
         ))}
-      </div>
-      <div className="standee-actions">
+        <span className="hp-adjust-free">
         <input type="number" inputMode="numeric" min={1} max={99} placeholder="Wert"
           className="hp-adjust-input" aria-label="Freier Wert für Schaden oder Heilung"
           value={text} onChange={(e) => setText(e.target.value)}
@@ -37,8 +35,8 @@ export default function HpAdjust({ deltas, onDelta, trailing }: {
         <button type="button" className="btn btn-sm heal-btn" disabled={!amount} onClick={() => apply(1)}>
           ✚ Heilen
         </button>
-        {trailing && <><span className="spacer" />{trailing}</>}
-      </div>
+        </span>
+      {trailing && <><span className="spacer" />{trailing}</>}
     </div>
   );
 }

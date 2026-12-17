@@ -2,7 +2,7 @@
 .combat-bar {
   position: sticky; top: 0; z-index: 20;
   display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem;
-  padding: .6rem .8rem; margin: 0 -.25rem 1rem;
+  padding: .5rem .8rem; margin: 0 -.25rem .8rem;
   background: rgba(30, 26, 22, .95); backdrop-filter: blur(6px);
   border: 1px solid var(--border); border-radius: var(--radius);
   box-shadow: 0 6px 20px rgba(0,0,0,.4);
@@ -56,8 +56,13 @@
 }
 .element.el-waning .element-icon { opacity: .65; }
 @media (max-width: 640px) {
-  .elements-board { grid-template-columns: repeat(3, 1fr); }
+  .elements-board:not(.compact) { grid-template-columns: repeat(3, 1fr); }
 }
+/* Kompakte Elemente in der Kopfleiste */
+.elements-board.compact { display: flex; gap: .3rem; }
+.elements-board.compact .element { padding: .2rem; width: 2.5rem; height: 2.5rem; border-radius: 10px; justify-content: center; }
+.elements-board.compact .element-icon { font-size: 1.3rem; }
+.elements-board.compact .element.el-strong { box-shadow: 0 0 8px var(--el-color), inset 0 0 6px color-mix(in srgb, var(--el-color) 40%, transparent); }
 
 /* Initiative */
 .init-input { width: 4.2rem; text-align: center; font-weight: 700; font-size: 1.05rem; }
@@ -72,8 +77,6 @@
 .turn.active { border-color: var(--accent); background: rgba(201, 162, 90, .2); box-shadow: 0 0 10px rgba(201, 162, 90, .5); }
 
 /* Karten */
-.combat-grid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
-@media (max-width: 400px) { .combat-grid { grid-template-columns: 1fr; } }
 .combat-card { border-top: 3px solid var(--border); transition: box-shadow .2s, opacity .2s; }
 .combat-card.active-turn { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 18px rgba(201, 162, 90, .35); }
 .combat-card.exhausted { opacity: .5; filter: grayscale(.8); }
@@ -98,7 +101,6 @@
 .cond-list.compact .cond-label { font-size: .68rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .cond-btn.positive .cond-label { color: #a6d98f; }
 .cond-btn.on .cond-label { color: var(--text); font-weight: 600; }
-.hp-adjust { display: flex; flex-direction: column; gap: .35rem; }
 .hp-adjust-label { font-size: .75rem; color: var(--muted); font-weight: 600; margin-right: .1rem; }
 .hp-adjust-input { width: 4.5rem; padding: .3rem .45rem; }
 .cond-active { display: inline-flex; gap: .1rem; font-size: 1rem; }
@@ -125,3 +127,44 @@
 .end-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
 .end-table th, .end-table td { text-align: left; padding: .45rem .4rem; border-bottom: 1px solid var(--border); }
 .end-table th { color: var(--muted); font-weight: 500; font-size: .8rem; }
+
+/* Kampf-Raster: mobil eine Spalte, Tablet zwei, Desktop drei */
+.combat-layout {
+  display: grid; gap: .8rem; align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "turns" "chars" "monsters" "tools";
+}
+.cl-turns { grid-area: turns; } .cl-chars { grid-area: chars; } .cl-monsters { grid-area: monsters; } .cl-tools { grid-area: tools; }
+.cl-chars, .cl-monsters, .cl-tools { display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+.cl-list { display: flex; flex-direction: column; gap: .6rem; }
+.cl-head { display: flex; align-items: center; gap: .5rem; min-height: 2rem; }
+.cl-head h3 { margin: 0; }
+@media (min-width: 860px) {
+  .combat-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "turns turns" "chars monsters" "chars tools";
+  }
+}
+@media (min-width: 1300px) {
+  .app:has(.combat-layout) { max-width: 1680px; }
+  .combat-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 340px;
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "chars monsters turns" "chars monsters tools";
+  }
+  .cl-turns .turn-order { flex-direction: column; flex-wrap: nowrap; }
+  .cl-turns .turn { width: 100%; border-radius: 8px; }
+  .cl-turns .init-grid { grid-template-columns: 1fr; }
+}
+
+/* Dichtere Karten */
+.combat-card { padding: .7rem .8rem; }
+.combat-card .card-head { margin-bottom: .45rem; }
+.cc-stats { gap: .4rem 1rem; }
+.cc-toggles { gap: .35rem; }
+.hp-adjust { gap: .3rem; }
+.hp-adjust-free { display: inline-flex; gap: .3rem; align-items: center; }
+.standee-list { display: grid; gap: .45rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.standee { padding: .4rem .45rem; gap: .35rem; }
+.standee-num { width: 1.8rem; height: 1.8rem; }

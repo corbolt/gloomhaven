@@ -4,7 +4,7 @@ import type { CombatLogEntry } from '../../lib/types';
 export default function LogPanel({ log }: { log: CombatLogEntry[] }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="card section">
+    <div className="card">
       <div className="card-head">
         <h3 style={{ margin: 0 }}>Protokoll</h3>
         <span className="badge">{log.length}</span>

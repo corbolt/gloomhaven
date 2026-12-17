@@ -44,6 +44,10 @@ export default function StandeeRow({ groupId, groupName, standee }: {
         {standee.elite && <span className="badge elite-badge">Elite</span>}
         <div className="spacer"><HpBar hp={standee.hp} max={standee.maxHp} /></div>
         <ActiveConditions value={standee.conditions} />
+        <button type="button" className={`btn btn-sm ${showCond ? 'btn-primary' : ''}`}
+          onClick={() => setShowCond((o) => !o)} aria-expanded={showCond}>
+          Zustände {showCond ? '▲' : '▼'}
+        </button>
         {standee.hp === 0 ? (
           <button type="button" className="btn btn-sm btn-primary" onClick={remove} title="Aufsteller entfernen">☠ Getötet</button>
         ) : confirmRemove ? (
@@ -56,12 +60,7 @@ export default function StandeeRow({ groupId, groupName, standee }: {
             title="Aufsteller entfernen" aria-label="Aufsteller entfernen">✕</button>
         )}
       </div>
-      <HpAdjust deltas={DELTAS} onDelta={applyDelta} trailing={<>
-        <button type="button" className={`btn btn-sm ${showCond ? 'btn-primary' : ''}`}
-          onClick={() => setShowCond((o) => !o)} aria-expanded={showCond}>
-          Zustände{standee.conditions.length ? ` (${standee.conditions.length})` : ''} {showCond ? '▲' : '▼'}
-        </button>
-      </>} />
+      <HpAdjust deltas={DELTAS} onDelta={applyDelta} />
       {showCond && (
         <ConditionToggles value={standee.conditions} compact
           onToggle={(k) => mutate((s) => { s.conditions = toggleCondition(s.conditions, k); })} />

@@ -46,7 +46,11 @@ export default function MonsterGroupCard({ group, active }: { group: MonsterGrou
 
       <div className="col" style={{ gap: '.5rem' }}>
         {sorted.length === 0 && <p className="muted small">Keine Aufsteller auf dem Feld.</p>}
-        {sorted.map((s) => <StandeeRow key={s.id} groupId={group.id} groupName={group.name} standee={s} />)}
+        {sorted.length > 0 && (
+          <div className="standee-list">
+            {sorted.map((s) => <StandeeRow key={s.id} groupId={group.id} groupName={group.name} standee={s} />)}
+          </div>
+        )}
 
         <div className="row add-standee">
           {free.length > 0 ? (

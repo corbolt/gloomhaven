@@ -60,6 +60,7 @@ export default function CombatView({ combat }: { combat: Combat }) {
             {combat.phase === 'acting' ? 'Aktionsphase' : 'Initiative'}
           </span>
         </div>
+        <ElementsBoard elements={combat.elements} compact />
         <DerivedValues derived={derived} inline />
         <div className="row combat-bar-actions">
           {confirmRound ? (
@@ -79,62 +80,65 @@ export default function CombatView({ combat }: { combat: Combat }) {
         </div>
       </div>
 
-      <div className="section">
-        <ElementsBoard elements={combat.elements} />
-      </div>
+      <div className="combat-layout">
+        <section className="cl-turns">
+          {combat.phase === 'initiative' ? (
+            <InitiativePanel combat={combat} characters={characters} />
+          ) : (
+            <TurnOrderPanel
+              order={order}
+              done={done}
+              activeKey={activeKey}
+              onToggle={toggleTurnDone}
+            />
+          )}
+        </section>
 
-      <div className="section">
-        {combat.phase === 'initiative' ? (
-          <InitiativePanel combat={combat} characters={characters} />
-        ) : (
-          <TurnOrderPanel
-            order={order}
-            done={done}
-            activeKey={activeKey}
-            onToggle={toggleTurnDone}
-          />
-        )}
-      </div>
-
-      <div className="section">
-        <h2>Charaktere</h2>
-        {combat.characters.length === 0 ? <Empty>Keine Charaktere im Kampf.</Empty> : (
-          <div className="grid combat-grid">
-            {combat.characters.map((ch) => (
-              <CharacterCombatCard
-                key={ch.characterId}
-                cc={ch}
-                character={characters.find((c) => c.id === ch.characterId)}
-                active={activeKey === charKey(ch.characterId)}
-                blessLimit={countSpecial(ch.deck, 'bless') + blessLeft}
-                curseLimit={countSpecial(ch.deck, 'curse') + curseLeft}
-              />
-            ))}
+        <section className="cl-chars">
+          <div className="cl-head">
+            <h3>Charaktere</h3>
+            <span className="badge">{combat.characters.length}</span>
           </div>
-        )}
-      </div>
+          {combat.characters.length === 0 ? <Empty>Keine Charaktere im Kampf.</Empty> : (
+            <div className="cl-list">
+              {combat.characters.map((ch) => (
+                <CharacterCombatCard
+                  key={ch.characterId}
+                  cc={ch}
+                  character={characters.find((c) => c.id === ch.characterId)}
+                  active={activeKey === charKey(ch.characterId)}
+                  blessLimit={countSpecial(ch.deck, 'bless') + blessLeft}
+                  curseLimit={countSpecial(ch.deck, 'curse') + curseLeft}
+                />
+              ))}
+            </div>
+          )}
+        </section>
 
-      <div className="section">
-        <div className="row" style={{ marginBottom: '.5rem' }}>
-          <h2 style={{ margin: 0 }}>Monster</h2>
-          <span className="spacer" />
-          <button className="btn btn-primary btn-sm" onClick={() => setAddOpen(true)}>+ Monstergruppe</button>
-        </div>
-        {combat.monsters.length === 0 ? <Empty>Noch keine Monstergruppen.</Empty> : (
-          <div className="grid combat-grid">
-            {combat.monsters.map((g) => (
-              <MonsterGroupCard key={g.id} group={g} active={activeKey === groupKey(g.id)} />
-            ))}
+        <section className="cl-monsters">
+          <div className="cl-head">
+            <h3>Monster</h3>
+            <span className="badge">{combat.monsters.reduce((a, g) => a + g.standees.length, 0)}</span>
+            <span className="spacer" />
+            <button className="btn btn-primary btn-sm" onClick={() => setAddOpen(true)}>+ Monstergruppe</button>
           </div>
-        )}
-      </div>
+          {combat.monsters.length === 0 ? <Empty>Noch keine Monstergruppen.</Empty> : (
+            <div className="cl-list">
+              {combat.monsters.map((g) => (
+                <MonsterGroupCard key={g.id} group={g} active={activeKey === groupKey(g.id)} />
+              ))}
+            </div>
+          )}
+        </section>
 
-      <div className="section card">
-        <DeckPanel deck={combat.monsterDeck} onChange={setMonsterDeck} title="Monster-Modifikatordeck"
-          blessLimit={countSpecial(combat.monsterDeck, 'bless') + blessLeft} />
+        <section className="cl-tools">
+          <div className="card">
+            <DeckPanel deck={combat.monsterDeck} onChange={setMonsterDeck} title="Monster-Modifikatordeck" compact
+              blessLimit={countSpecial(combat.monsterDeck, 'bless') + blessLeft} />
+          </div>
+          <LogPanel log={combat.log} />
+        </section>
       </div>
-
-      <LogPanel log={combat.log} />
 
       <AddGroupModal open={addOpen} onClose={() => setAddOpen(false)} scenarioLevel={combat.scenarioLevel} />
       <EndScenarioModal open={endOpen} onClose={() => setEndOpen(false)} combat={combat} />
