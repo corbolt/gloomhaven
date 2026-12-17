@@ -6,12 +6,16 @@ import DeckEditor from '../decks/DeckEditor';
 import PerksEditor from './PerksEditor';
 import ItemsEditor from './ItemsEditor';
 import CheckmarksTracker from './CheckmarksTracker';
+import SecretsPanel from './SecretsPanel';
+import { reset as resetSecrets } from '../../lib/secrets';
+import { setMyCharacterId, useMyCharacterId } from '../../lib/device';
 import { MAX_CHECKMARKS, characterStats, findClass, updateCharacter } from './characterUtils';
 
 export default function CharacterDetail({ characterId, onClose }: { characterId: string | null; onClose: () => void }) {
   const character = useStore((s) => (characterId ? s.characters.find((c) => c.id === characterId) : undefined));
   const classes = useStore((s) => s.classes);
   const combat = useStore((s) => s.combat);
+  const myCharacterId = useMyCharacterId();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteBlocked, setDeleteBlocked] = useState(false);
   const [showDeck, setShowDeck] = useState(false);
@@ -43,6 +47,9 @@ export default function CharacterDetail({ characterId, onClose }: { characterId:
     if (inCombat) { setDeleteBlocked(true); return; }
     if (!confirmDelete) { setConfirmDelete(true); return; }
     update((s) => { s.characters = s.characters.filter((c) => c.id !== id); });
+    // Geheimnisse mitlöschen (best effort) und Gerätezuordnung lösen.
+    resetSecrets(id).catch(() => {});
+    if (myCharacterId === id) setMyCharacterId(null);
     onClose();
   };
 
@@ -78,6 +85,11 @@ export default function CharacterDetail({ characterId, onClose }: { characterId:
         <span>🂠 Handkarten {cls.handSize}</span>
         {inCombat && <span className="badge">⚔️ Im Kampf</span>}
       </div>
+      <label className="row" style={{ flexDirection: 'row', color: 'var(--text)', fontSize: '1rem' }}>
+        <input type="checkbox" checked={myCharacterId === id}
+          onChange={(e) => setMyCharacterId(e.target.checked ? id : null)} />
+        Das ist mein Charakter (auf diesem Gerät)
+      </label>
 
       <div className="detail-section">
         <h3>Erfahrung</h3>
@@ -154,9 +166,11 @@ export default function CharacterDetail({ characterId, onClose }: { characterId:
 
       <div className="detail-section">
         <h3>Notizen</h3>
-        <textarea value={character.notes} placeholder="Persönliches Ziel, Ereignisse, Erinnerungen …"
+        <textarea value={character.notes} placeholder="Ereignisse, Erinnerungen … (für alle sichtbar)"
           onChange={(e) => { const v = e.target.value; updateCharacter(id, (c) => { c.notes = v; }); }} />
       </div>
+
+      <SecretsPanel key={id} characterId={id} />
 
       <div className="detail-section">
         <label className="row" style={{ flexDirection: 'row', color: 'var(--text)', fontSize: '1rem' }}>

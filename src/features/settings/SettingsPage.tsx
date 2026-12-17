@@ -2,11 +2,17 @@ import { useRef, useState } from 'react';
 import { exportJson, importJson, resetAll, update, useStore } from '../../lib/store';
 import { Stepper } from '../../components/ui';
 import MonsterTemplatesEditor from './MonsterTemplatesEditor';
+import SyncCard from './SyncCard';
+import { useSyncStatus } from '../../lib/sync';
+
+const ALL_DEVICES = ' Achtung: Das betrifft ALLE verbundenen Geräte!';
 
 export default function SettingsPage() {
   const party = useStore((s) => s.party);
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const shared = useSyncStatus().mode === 'sync';
+  const warn = shared ? ALL_DEVICES : '';
 
   const download = () => {
     const blob = new Blob([exportJson()], { type: 'application/json' });
@@ -23,7 +29,7 @@ export default function SettingsPage() {
 
   const onFile = async (f: File | undefined) => {
     if (!f) return;
-    if (!confirm('Der Import überschreibt alle aktuellen Charaktere, den laufenden Kampf und die Einstellungen. Fortfahren?')) {
+    if (!confirm(`Der Import überschreibt alle aktuellen Charaktere, den laufenden Kampf und die Einstellungen.${warn} Fortfahren?`)) {
       if (fileRef.current) fileRef.current.value = '';
       return;
     }
@@ -53,9 +59,15 @@ export default function SettingsPage() {
         </div>
       </section>
 
+      <SyncCard />
+
       <section className="card">
         <h2>Sicherung</h2>
-        <p className="muted small">Alle Daten liegen nur lokal in diesem Browser. Exportiere regelmäßig eine Sicherung.</p>
+        <p className="muted small">
+          {shared
+            ? 'Der Spielstand liegt auf dem Server (Laptop) und zusätzlich als Kopie in diesem Browser. Exportiere regelmäßig eine Sicherung.'
+            : 'Alle Daten liegen nur lokal in diesem Browser. Exportiere regelmäßig eine Sicherung.'}
+        </p>
         <div className="row">
           <button className="btn btn-primary" onClick={download}>Exportieren (JSON)</button>
           <button className="btn" onClick={() => fileRef.current?.click()}>Importieren…</button>
@@ -70,7 +82,7 @@ export default function SettingsPage() {
       <section className="card">
         <h2>Zurücksetzen</h2>
         <button className="btn btn-danger" onClick={() => {
-          if (confirm('Wirklich alle Charaktere, Kämpfe und Einstellungen löschen?')) resetAll();
+          if (confirm(`Wirklich alle Charaktere, Kämpfe und Einstellungen löschen?${warn}`)) resetAll();
         }}>Alle Daten löschen</button>
       </section>
     </div>

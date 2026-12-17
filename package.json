@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "start": "npm run build && node server/index.mjs",
+    "serve": "node server/index.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

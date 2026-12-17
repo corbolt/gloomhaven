@@ -1,50 +1,62 @@
-# React + TypeScript + Vite
+# Gloomhaven-Begleiter
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Web-App für Gloomhaven (1. Edition) am Spieltisch:
 
-Currently, two official plugins are available:
+- **Charaktere**: Klasse, EP, Gold, Häkchen, Vorteile, Gegenstände, Notizen, Angriffsmodifikator-Deck.
+- **Kampf**: Initiative und Zugreihenfolge, Lebenspunkte, Zustände (mit automatischem Ablauf laut Regel),
+  Elemente, Monstergruppen und Aufsteller, Modifikatordecks mit Segen/Fluch, Kampf-Log.
+- **Geheimes** pro Charakter (persönliches Ziel, aktuelles Kampfziel, private Notizen), mit einer PIN geschützt.
+- **Mehrere Geräte**: Jeder spielt auf dem eigenen Handy mit demselben Spielstand – über einen kleinen
+  Server auf einem Laptop im selben WLAN.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Voraussetzung: [Node.js](https://nodejs.org) ab Version 18.
 
-## Expanding the ESLint configuration
+## Mit mehreren Handys spielen
 
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
+1. Auf dem Laptop im Projektordner einmalig `npm install` ausführen.
+2. `npm start` – baut die App und startet den Server. Im Terminal stehen dann Adressen wie
 
-- Configure the top-level `parserOptions` property like this:
+   ```
+   Im WLAN (auf den Handys öffnen):
+     http://192.168.1.20:5180
+   ```
 
-```js
-export default tseslint.config({
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
+3. Diese Adresse auf jedem Handy (und gern auch auf dem Laptop) im Browser öffnen. Alle Geräte müssen im
+   **selben WLAN** sein. Fragt die Firewall des Laptops, ob eingehende Verbindungen für Node erlaubt werden
+   sollen: **zulassen**.
+4. Oben rechts zeigt die App den Status: 🟢 verbunden, 🔴 offline (Änderungen werden nachgereicht),
+   „lokal – nur dieses Gerät“ (kein Server gefunden).
+5. Geheime Inhalte: Im Charakter unter „🔒 Geheim“ eine PIN (4–8 Ziffern) festlegen. Persönliches Ziel,
+   Kampfziel und private Notizen werden nur nach Eingabe der PIN angezeigt und nie an die anderen Geräte
+   verschickt. Im Charakter-Dialog lässt sich außerdem „Das ist mein Charakter (auf diesem Gerät)“ ankreuzen.
+
+Weitere Hinweise:
+
+- Port belegt? Anderen Port wählen: `PORT=5181 npm start`.
+- Den Spielstand speichert der Server in `server/data/` (`state.json`, `secrets.json`). Beenden mit Strg+C
+  speichert sicher.
+- Die App über einen Rechnernamen statt über die IP öffnen (z. B. `http://spiel-laptop:5180`)? Namen auf
+  `.local`/`.lan` und der eigene Rechnername funktionieren; weitere mit `ALLOWED_HOSTS=name1,name2 npm start`.
+- Technische Details: [server/PROTOCOL.md](server/PROTOCOL.md).
+
+## Sicherung
+
+- **Daten → Exportieren** lädt den Spielstand als JSON-Datei herunter, **Importieren** stellt ihn wieder her
+  (im WLAN-Modus für alle Geräte).
+- Geheime Inhalte sind **nicht** Teil des Exports. Für eine vollständige Sicherung den Ordner `server/data/`
+  kopieren (bei gestopptem Server).
+- Wer bisher ohne Server gespielt hat: Spielstand unter der alten Adresse exportieren und nach dem Verbinden
+  unter der Server-Adresse importieren. Geheime Inhalte vorher notieren und neu eingeben.
+
+## Entwicklung
+
+```sh
+npm install
+npm run dev      # Vite-Entwicklungsserver (http://localhost:5173), ohne Sync nur lokal
+npm run serve    # zusätzlich, in einem zweiten Terminal: Sync-Server auf Port 5180 (Vite leitet /api weiter)
+npm test         # Tests (Vitest)
+npm run lint     # ESLint
+npm run build    # Typprüfung und Produktions-Build nach dist/
 ```
 
-- Replace `tseslint.configs.recommended` to `tseslint.configs.recommendedTypeChecked` or `tseslint.configs.strictTypeChecked`
-- Optionally add `...tseslint.configs.stylisticTypeChecked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and update the config:
-
-```js
-// eslint.config.js
-import react from 'eslint-plugin-react'
-
-export default tseslint.config({
-  // Set the react version
-  settings: { react: { version: '18.3' } },
-  plugins: {
-    // Add the react plugin
-    react,
-  },
-  rules: {
-    // other rules...
-    // Enable its recommended rules
-    ...react.configs.recommended.rules,
-    ...react.configs['jsx-runtime'].rules,
-  },
-})
-```
+Ohne erreichbaren Server arbeitet die App rein lokal (localStorage) – z. B. als statische Seite.

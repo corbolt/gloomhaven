@@ -2,8 +2,8 @@ import type { CSSProperties } from 'react';
 import type { Character, CharacterClass } from '../../lib/types';
 import { characterStats } from './characterUtils';
 
-export default function CharacterCard({ character, cls, inCombat, onOpen }: {
-  character: Character; cls: CharacterClass; inCombat: boolean; onOpen: () => void;
+export default function CharacterCard({ character, cls, inCombat, isMine = false, onOpen }: {
+  character: Character; cls: CharacterClass; inCombat: boolean; isMine?: boolean; onOpen: () => void;
 }) {
   const st = characterStats(character, cls);
   const style = { '--class-color': cls.color } as CSSProperties;
@@ -15,6 +15,7 @@ export default function CharacterCard({ character, cls, inCombat, onOpen }: {
           <h3>{character.name || 'Ohne Namen'}</h3>
           <span className="muted small">{cls.name}</span>
         </div>
+        {isMine && <span className="badge badge-me" title="Mein Charakter auf diesem Gerät">Ich</span>}
         {inCombat && <span className="badge" title="Im aktiven Kampf">⚔️ Kampf</span>}
         {character.retired && <span className="badge">Ruhestand</span>}
         <span className="badge" title="Stufe">Stufe {st.level}</span>

@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react';
 import type { AppState, Character, Combat, Condition, ModifierDeck } from './types';
 import { CONDITION_KEYS, DEFAULT_CLASSES, baseDeckCards } from './rules';
 import { uid } from './uid';
+import { diff, type Op } from './patch';
 
 const KEY = 'gloomhaven-companion-v1';
 
@@ -98,14 +99,97 @@ export function getState(): AppState {
   return state;
 }
 
-export function setState(next: AppState): void {
-  state = next;
+/**
+ * Empfänger für lokale Änderungen (Sync-Modus, siehe src/lib/sync.ts). Registrierung statt Import,
+ * damit store.ts nicht von sync.ts abhängt (keine zirkulären Importe).
+ */
+type OpsSink = (ops: Op[]) => void;
+let opsSink: OpsSink | null = null;
+export function setOpsSink(fn: OpsSink | null): void {
+  opsSink = fn;
+}
+
+/**
+ * Liefert `next`, verwendet aber unveränderte Teilbäume von `prev` weiter (gleiche Referenzen).
+ * So rendern nur Komponenten neu, deren Daten sich wirklich geändert haben.
+ */
+export function shareStructure<T>(prev: unknown, next: T): T {
+  if (Object.is(prev, next)) return prev as T;
+  if (Array.isArray(prev) && Array.isArray(next)) {
+    const byId = new Map<unknown, unknown>();
+    for (const p of prev) if (isObj(p) && typeof p.id === 'string') byId.set(p.id, p);
+    let same = prev.length === next.length;
+    const out = next.map((n, i) => {
+      const cand = isObj(n) && typeof n.id === 'string' && byId.has(n.id) ? byId.get(n.id) : prev[i];
+      const v = shareStructure(cand, n);
+      if (v !== prev[i]) same = false;
+      return v;
+    });
+    return (same ? prev : out) as T;
+  }
+  if (isObj(prev) && isObj(next)) {
+    const pk = Object.keys(prev);
+    const nk = Object.keys(next);
+    let same = pk.length === nk.length;
+    const out: Loose = {};
+    for (const k of nk) {
+      const v = shareStructure(prev[k], next[k]);
+      if (v !== prev[k] || !(k in prev)) same = false;
+      out[k] = v;
+    }
+    return (same ? prev : out) as T;
+  }
+  return next;
+}
+
+// localStorage-Schreiben bündeln (bei schnellem Tippen nicht bei jedem Tastendruck den ganzen Zustand).
+const PERSIST_DELAY = 300;
+let persistTimer: ReturnType<typeof setTimeout> | undefined;
+
+function persistNow(): void {
+  if (persistTimer !== undefined) { clearTimeout(persistTimer); persistTimer = undefined; }
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
     /* Speicher voll o. ä. */
   }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', persistNow);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') persistNow(); });
+}
+
+function commit(next: AppState): void {
+  if (next === state) return;
+  state = next;
+  if (persistTimer === undefined && typeof localStorage !== 'undefined') {
+    persistTimer = setTimeout(persistNow, PERSIST_DELAY);
+  }
   listeners.forEach((l) => l());
+}
+
+/** Setzt den Zustand; im Sync-Modus werden die Unterschiede als Operationen weitergereicht. */
+export function setState(nextRaw: AppState): void {
+  const prev = state;
+  const next = shareStructure(prev, nextRaw);
+  commit(next);
+  if (opsSink) {
+    const ops = diff(prev, next);
+    if (ops.length) opsSink(ops);
+  }
+}
+
+/** Ersetzt den gesamten Zustand (Import/Zurücksetzen) – im Sync-Modus auf allen Geräten. */
+function replaceAll(next: AppState): void {
+  commit(next);
+  persistNow();
+  opsSink?.([{ op: 'set', path: [], value: next }]);
+}
+
+/** Übernimmt einen vom Server gelieferten Zustand, ohne Operationen zu erzeugen. */
+export function applyRemoteState(next: AppState): void {
+  commit(shareStructure(state, next));
 }
 
 /** Wendet eine Mutation auf eine tiefe Kopie an und speichert das Ergebnis. */
@@ -135,9 +219,9 @@ export function importJson(json: string): void {
   } catch {
     throw new Error('Datei ist kein gültiges JSON');
   }
-  setState(normalizeState(parsed));
+  replaceAll(normalizeState(parsed));
 }
 
 export function resetAll(): void {
-  setState(initialState());
+  replaceAll(initialState());
 }
