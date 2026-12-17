@@ -27,13 +27,14 @@ export function maxHpFor(tier: HpTier, level: number): number {
   return HP_TABLE[tier][Math.min(9, Math.max(1, level)) - 1];
 }
 
+/** Standardklassen mit den Namen der deutschen Ausgabe. */
 export const DEFAULT_CLASSES: CharacterClass[] = [
-  { id: 'brute', name: 'Brute', hpTier: 'high', handSize: 10, color: '#4f7cac' },
-  { id: 'tinkerer', name: 'Tinkerer', hpTier: 'medium', handSize: 12, color: '#b08d57' },
-  { id: 'spellweaver', name: 'Spellweaver', hpTier: 'low', handSize: 8, color: '#9b5fc0' },
-  { id: 'scoundrel', name: 'Scoundrel', hpTier: 'medium', handSize: 9, color: '#6aa84f' },
-  { id: 'cragheart', name: 'Cragheart', hpTier: 'high', handSize: 11, color: '#8a9a5b' },
-  { id: 'mindthief', name: 'Mindthief', hpTier: 'low', handSize: 10, color: '#5b8fa8' },
+  { id: 'brute', name: 'Rohling', hpTier: 'high', handSize: 10, color: '#4f7cac' },
+  { id: 'tinkerer', name: 'Tüftler', hpTier: 'medium', handSize: 12, color: '#b08d57' },
+  { id: 'spellweaver', name: 'Zauberweberin', hpTier: 'low', handSize: 8, color: '#9b5fc0' },
+  { id: 'scoundrel', name: 'Schurkin', hpTier: 'medium', handSize: 9, color: '#6aa84f' },
+  { id: 'cragheart', name: 'Felsenherz', hpTier: 'high', handSize: 11, color: '#8a9a5b' },
+  { id: 'mindthief', name: 'Gedankendiebin', hpTier: 'low', handSize: 10, color: '#5b8fa8' },
 ];
 
 /** Abgeleitete Szenariowerte. */

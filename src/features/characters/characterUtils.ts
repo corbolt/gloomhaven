@@ -1,6 +1,6 @@
 // Hilfsfunktionen für die Charakterverwaltung.
 import type { Character, CharacterClass } from '../../lib/types';
-import { XP_THRESHOLDS, levelForXp, maxHpFor, xpForNextLevel } from '../../lib/rules';
+import { HP_TABLE, XP_THRESHOLDS, levelForXp, maxHpFor, xpForNextLevel } from '../../lib/rules';
 import { update } from '../../lib/store';
 
 export const MAX_CHECKMARKS = 18;
@@ -12,6 +12,17 @@ export const FALLBACK_CLASS: CharacterClass = {
 export const HP_TIER_LABEL: Record<CharacterClass['hpTier'], string> = {
   low: 'niedrig', medium: 'mittel', high: 'hoch',
 };
+
+/** Stufe mit TP-Spanne, z. B. „niedrig (6–14 TP)“. */
+export function hpTierText(tier: CharacterClass['hpTier']): string {
+  const t = HP_TABLE[tier];
+  return `${HP_TIER_LABEL[tier]} (${t[0]}–${t[t.length - 1]} TP)`;
+}
+
+/** Max-TP je Stufe 1–9, z. B. „6 · 7 · 8 …“. */
+export function hpTierProgression(tier: CharacterClass['hpTier']): string {
+  return HP_TABLE[tier].join(' · ');
+}
 
 export function findClass(classes: CharacterClass[], id: string): CharacterClass {
   return classes.find((c) => c.id === id) ?? FALLBACK_CLASS;

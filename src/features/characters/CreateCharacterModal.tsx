@@ -5,7 +5,7 @@ import { baseDeckCards, maxHpFor } from '../../lib/rules';
 import { uid } from '../../lib/uid';
 import { Modal } from '../../components/ui';
 import ClassForm from './ClassForm';
-import { HP_TIER_LABEL } from './characterUtils';
+import { hpTierText } from './characterUtils';
 
 export default function CreateCharacterModal({ open, onClose, onCreated }: {
   open: boolean; onClose: () => void; onCreated?: (id: string) => void;
@@ -65,14 +65,14 @@ export default function CreateCharacterModal({ open, onClose, onCreated }: {
       {cls && !customOpen && (
         <div className="row small muted">
           <span className="class-dot" style={{ '--class-color': cls.color } as CSSProperties} />
-          <span>Lebenspunkte: {HP_TIER_LABEL[cls.hpTier]} ({maxHpFor(cls.hpTier, 1)} TP auf Stufe 1)</span>
+          <span>Lebenspunkte: {hpTierText(cls.hpTier)}, {maxHpFor(cls.hpTier, 1)} TP auf Stufe 1</span>
           <span>Handkarten: {cls.handSize}</span>
         </div>
       )}
       {customOpen && (
         <ClassForm
           onCancel={() => setCustomOpen(false)}
-          onCreate={(c) => {
+          onSave={(c) => {
             update((s) => { s.classes.push(c); });
             setClassId(c.id);
             setCustomOpen(false);

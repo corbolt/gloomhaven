@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { exportJson, importJson, resetAll, update, useStore } from '../../lib/store';
 import { Stepper } from '../../components/ui';
+import ClassesEditor from './ClassesEditor';
 import MonsterTemplatesEditor from './MonsterTemplatesEditor';
 import SyncCard from './SyncCard';
 import { useSyncStatus } from '../../lib/sync';
@@ -76,6 +77,8 @@ export default function SettingsPage() {
         </div>
         {msg && <p className="small">{msg}</p>}
       </section>
+
+      <ClassesEditor />
 
       <MonsterTemplatesEditor />
 

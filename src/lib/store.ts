@@ -71,6 +71,11 @@ export function normalizeState(raw: unknown): AppState {
   }
   const init = initialState();
   const classes = arr(raw.classes, init.classes).filter(isObj) as unknown as AppState['classes'];
+  // Standardklassen tragen immer den aktuellen (deutschen) Namen, auch in älteren Spielständen.
+  for (const c of classes) {
+    const def = !c.custom && DEFAULT_CLASSES.find((d) => d.id === c.id);
+    if (def) c.name = def.name;
+  }
   return {
     version: 1,
     party: { ...init.party, ...(isObj(raw.party) ? raw.party : {}) },
