@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import type { Combat } from '../../lib/types';
 import { useStore } from '../../lib/store';
 import { MAX_BLESS, MAX_CURSE, scenarioDerived } from '../../lib/rules';
@@ -38,6 +38,15 @@ export default function CombatView({ combat }: { combat: Combat }) {
   );
   const blessLeft = Math.max(0, MAX_BLESS - blessUsed);
   const curseLeft = Math.max(0, MAX_CURSE - playerCurseUsed);
+
+  // Ist eine Monstergruppe am Zug, wandert das Modifikatordeck direkt unter ihre Karte.
+  const activeGroupId = combat.monsters.find((g) => activeKey === groupKey(g.id))?.id ?? null;
+  const monsterDeckPanel = (
+    <div className="card">
+      <DeckPanel deck={combat.monsterDeck} onChange={setMonsterDeck} title="Monster-Modifikatordeck" compact
+        blessLimit={countSpecial(combat.monsterDeck, 'bless') + blessLeft} />
+    </div>
+  );
 
   const [addOpen, setAddOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
@@ -127,17 +136,17 @@ export default function CombatView({ combat }: { combat: Combat }) {
           {combat.monsters.length === 0 ? <Empty>Noch keine Monstergruppen.</Empty> : (
             <div className="cl-list">
               {combat.monsters.map((g) => (
-                <MonsterGroupCard key={g.id} group={g} active={activeKey === groupKey(g.id)} initiativeLocked={initiativeHidden} />
+                <Fragment key={g.id}>
+                  <MonsterGroupCard group={g} active={g.id === activeGroupId} initiativeLocked={initiativeHidden} />
+                  {g.id === activeGroupId && monsterDeckPanel}
+                </Fragment>
               ))}
             </div>
           )}
         </section>
 
         <section className="cl-tools">
-          <div className="card">
-            <DeckPanel deck={combat.monsterDeck} onChange={setMonsterDeck} title="Monster-Modifikatordeck" compact
-              blessLimit={countSpecial(combat.monsterDeck, 'bless') + blessLeft} />
-          </div>
+          {activeGroupId === null && monsterDeckPanel}
           <LogPanel log={combat.log} />
         </section>
       </div>

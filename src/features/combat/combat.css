@@ -66,6 +66,8 @@
 
 /* Initiative */
 .init-input { width: 4.2rem; text-align: center; font-weight: 700; font-size: 1.05rem; }
+.init-field { display: inline-flex; flex-direction: row; align-items: center; gap: .4rem; }
+.init-field-label { font-size: .8rem; color: var(--muted); }
 .init-grid { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .init-row { flex-direction: row; align-items: center; justify-content: space-between; gap: .5rem; padding: .4rem .6rem; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 1rem; }
 .init-row.monster { border-color: #5a2f2a; }

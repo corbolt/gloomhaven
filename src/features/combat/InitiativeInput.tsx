@@ -5,8 +5,10 @@ import { clampInitiative } from './combatActions';
  * Initiative-Eingabe. Der Text wird lokal gehalten, damit führende Nullen
  * (z. B. „07“) normal getippt werden können; gültige Werte werden sofort übernommen.
  */
-export default function InitiativeInput({ value, onChange, disabled }: {
+export default function InitiativeInput({ value, onChange, disabled, labeled }: {
   value: number | null; onChange: (v: number | null) => void; disabled?: boolean;
+  /** Sichtbare Beschriftung „Initiative“ neben dem Feld (in den Kampfkarten). */
+  labeled?: boolean;
 }) {
   const [text, setText] = useState(value === null ? '' : String(value));
   const [prev, setPrev] = useState(value);
@@ -24,7 +26,7 @@ export default function InitiativeInput({ value, onChange, disabled }: {
     onChange(clampInitiative(n));
   };
 
-  return (
+  const input = (
     <input
       className="init-input"
       type="number"
@@ -32,12 +34,20 @@ export default function InitiativeInput({ value, onChange, disabled }: {
       min={1}
       max={99}
       placeholder="Ini"
-      aria-label="Initiative"
+      aria-label={labeled ? undefined : 'Initiative'}
       disabled={disabled}
       value={text}
       onChange={(e) => { setText(e.target.value); commit(e.target.value); }}
       onBlur={() => setText(value === null ? '' : String(value))}
       onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) e.currentTarget.blur(); }}
     />
+  );
+
+  if (!labeled) return input;
+  return (
+    <label className="init-field">
+      <span className="init-field-label">Initiative</span>
+      {input}
+    </label>
   );
 }

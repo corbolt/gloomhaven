@@ -45,7 +45,7 @@ export default function MonsterGroupCard({ group, active, initiativeLocked }: {
         <span className="muted small">{group.normalMaxHp} / <span className="elite-text">{group.eliteMaxHp}</span> TP</span>
         <span className="spacer" />
         {active && <span className="badge turn-badge">am Zug</span>}
-        <InitiativeInput value={group.initiative} disabled={initiativeLocked} onChange={(v) => mutate((g) => { g.initiative = v; })} />
+        <InitiativeInput labeled value={group.initiative} disabled={initiativeLocked} onChange={(v) => mutate((g) => { g.initiative = v; })} />
       </div>
 
       <div className="col" style={{ gap: '.5rem' }}>

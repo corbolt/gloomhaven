@@ -55,7 +55,7 @@ export default function CharacterCombatCard({ cc, character, active, blessLimit,
             {cc.exhausted ? '–' : cc.initiativeSealed ? '🂠 gewählt' : '… wählt'}
           </span>
         ) : (
-          <InitiativeInput value={cc.initiative} disabled={cc.exhausted}
+          <InitiativeInput labeled value={cc.initiative} disabled={cc.exhausted}
             onChange={(v) => mutate((t) => { t.initiative = v; })} />
         )}
       </div>
