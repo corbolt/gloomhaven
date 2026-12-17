@@ -13,12 +13,13 @@ export default function ConditionToggles({ value, onToggle, compact }: {
             key={c.key}
             type="button"
             className={`cond-btn ${on ? 'on' : ''} ${c.positive ? 'positive' : 'negative'}`}
-            title={c.label}
+            title={`${c.label}: ${c.hint}`}
+            aria-label={c.label}
             aria-pressed={on}
             onClick={() => onToggle(c.key)}
           >
             <span className="cond-icon">{c.icon}</span>
-            {!compact && <span className="cond-label">{c.label}</span>}
+            <span className="cond-label">{compact ? c.short : c.label}</span>
           </button>
         );
       })}
@@ -32,7 +33,7 @@ export function ActiveConditions({ value }: { value: Condition[] }) {
   return (
     <span className="cond-active">
       {CONDITIONS.filter((c) => value.includes(c.key)).map((c) => (
-        <span key={c.key} title={c.label}>{c.icon}</span>
+        <span key={c.key} title={`${c.label}: ${c.hint}`}>{c.icon}</span>
       ))}
     </span>
   );

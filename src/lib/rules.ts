@@ -63,19 +63,19 @@ export const ELEMENTS: { key: ElementName; label: string; color: string; icon: s
   { key: 'dark', label: 'Dunkel', color: '#5b4a8a', icon: '🌑' },
 ];
 
-export const CONDITIONS: { key: Condition; label: string; icon: string; positive?: boolean }[] = [
-  { key: 'poison', label: 'Gift', icon: '☠️' },
-  { key: 'wound', label: 'Wunde', icon: '🩸' },
-  { key: 'immobilize', label: 'Bewegungsunfähig', icon: '⛓️' },
-  { key: 'disarm', label: 'Entwaffnet', icon: '🚫' },
-  { key: 'stun', label: 'Betäubt', icon: '💫' },
-  { key: 'muddle', label: 'Verwirrt', icon: '❓' },
-  { key: 'brittle', label: 'Spröde', icon: '🧊' },
-  { key: 'bane', label: 'Verderben', icon: '💀' },
-  { key: 'invisible', label: 'Unsichtbar', icon: '👻', positive: true },
-  { key: 'strengthen', label: 'Gestärkt', icon: '💪', positive: true },
-  { key: 'regenerate', label: 'Regeneration', icon: '💚', positive: true },
-  { key: 'ward', label: 'Schutz', icon: '🛡️', positive: true },
+export const CONDITIONS: { key: Condition; label: string; short: string; hint: string; icon: string; positive?: boolean }[] = [
+  { key: 'poison', short: 'Gift', hint: 'Angriffe gegen das Ziel +1; Heilung entfernt Gift statt zu heilen', label: 'Gift', icon: '☠️' },
+  { key: 'wound', short: 'Wunde', hint: '1 Schaden zu Beginn jedes eigenen Zugs; Heilung entfernt es', label: 'Wunde', icon: '🩸' },
+  { key: 'immobilize', short: 'Gebunden', hint: 'Kann sich bis zum Ende des nächsten Zugs nicht bewegen', label: 'Bewegungsunfähig', icon: '⛓️' },
+  { key: 'disarm', short: 'Entwaffnet', hint: 'Kann bis zum Ende des nächsten Zugs nicht angreifen', label: 'Entwaffnet', icon: '🚫' },
+  { key: 'stun', short: 'Betäubt', hint: 'Kann im nächsten Zug keine Aktionen ausführen', label: 'Betäubt', icon: '💫' },
+  { key: 'muddle', short: 'Verwirrt', hint: 'Greift bis zum Ende des nächsten Zugs mit Nachteil an', label: 'Verwirrt', icon: '❓' },
+  { key: 'brittle', short: 'Spröde', hint: 'Der nächste erlittene Schaden wird verdoppelt', label: 'Spröde', icon: '🧊' },
+  { key: 'bane', short: 'Verderben', hint: 'Erleidet am Ende des nächsten Zugs 10 Schaden', label: 'Verderben', icon: '💀' },
+  { key: 'invisible', short: 'Unsichtbar', hint: 'Kann von Gegnern nicht als Ziel gewählt werden', label: 'Unsichtbar', icon: '👻', positive: true },
+  { key: 'strengthen', short: 'Gestärkt', hint: 'Greift bis zum Ende des nächsten Zugs mit Vorteil an', label: 'Gestärkt', icon: '💪', positive: true },
+  { key: 'regenerate', short: 'Regen.', hint: 'Heilt 1 zu Beginn jedes eigenen Zugs', label: 'Regeneration', icon: '💚', positive: true },
+  { key: 'ward', short: 'Schutz', hint: 'Der nächste erlittene Schaden wird halbiert', label: 'Schutz', icon: '🛡️', positive: true },
 ];
 
 function card(value: number, kind: ModifierCard['kind'] = 'number', extra: Partial<ModifierCard> = {}): ModifierCard {

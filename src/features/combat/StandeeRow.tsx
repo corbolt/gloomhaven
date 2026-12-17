@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { MonsterStandee } from '../../lib/types';
 import { HpBar } from '../../components/ui';
 import ConditionToggles, { ActiveConditions } from './ConditionToggles';
+import HpAdjust from './HpAdjust';
 import { addLog, toggleCondition, updateCombat } from './combatActions';
 
 const DELTAS = [-1, -2, -3, -5, 1];
@@ -43,15 +44,6 @@ export default function StandeeRow({ groupId, groupName, standee }: {
         {standee.elite && <span className="badge elite-badge">Elite</span>}
         <div className="spacer"><HpBar hp={standee.hp} max={standee.maxHp} /></div>
         <ActiveConditions value={standee.conditions} />
-      </div>
-      <div className="standee-actions">
-        {DELTAS.map((d) => (
-          <button key={d} type="button" className={`btn btn-sm ${d < 0 ? 'dmg-btn' : 'heal-btn'}`}
-            onClick={() => applyDelta(d)}>{d > 0 ? `+${d}` : d}</button>
-        ))}
-        <span className="spacer" />
-        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setShowCond((o) => !o)}
-          title="Zustände">⚕ {showCond ? '▲' : '▼'}</button>
         {standee.hp === 0 ? (
           <button type="button" className="btn btn-sm btn-primary" onClick={remove} title="Aufsteller entfernen">☠ Getötet</button>
         ) : confirmRemove ? (
@@ -61,9 +53,15 @@ export default function StandeeRow({ groupId, groupName, standee }: {
           </>
         ) : (
           <button type="button" className="btn btn-sm btn-danger" onClick={() => setConfirmRemove(true)}
-            title="Aufsteller entfernen">✕</button>
+            title="Aufsteller entfernen" aria-label="Aufsteller entfernen">✕</button>
         )}
       </div>
+      <HpAdjust deltas={DELTAS} onDelta={applyDelta} trailing={<>
+        <button type="button" className={`btn btn-sm ${showCond ? 'btn-primary' : ''}`}
+          onClick={() => setShowCond((o) => !o)} aria-expanded={showCond}>
+          Zustände{standee.conditions.length ? ` (${standee.conditions.length})` : ''} {showCond ? '▲' : '▼'}
+        </button>
+      </>} />
       {showCond && (
         <ConditionToggles value={standee.conditions} compact
           onToggle={(k) => mutate((s) => { s.conditions = toggleCondition(s.conditions, k); })} />

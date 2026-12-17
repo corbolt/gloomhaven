@@ -4,6 +4,7 @@ import { useStore } from '../../lib/store';
 import { HpBar, Stepper } from '../../components/ui';
 import DeckPanel from '../decks/DeckPanel';
 import ConditionToggles from './ConditionToggles';
+import HpAdjust from './HpAdjust';
 import InitiativeInput from './InitiativeInput';
 import { addLog, setCharacterDeck, toggleCondition, updateCombat } from './combatActions';
 
@@ -53,12 +54,7 @@ export default function CharacterCombatCard({ cc, character, active, blessLimit,
           <Stepper value={cc.hp} min={0} max={cc.maxHp} size="lg"
             onChange={(v) => mutate((t) => { t.hp = Math.max(0, Math.min(t.maxHp, v)); })} />
         </div>
-        <div className="standee-actions">
-          {DELTAS.map((d) => (
-            <button key={d} type="button" className={`btn btn-sm ${d < 0 ? 'dmg-btn' : 'heal-btn'}`}
-              onClick={() => applyDelta(d)}>{d > 0 ? `+${d}` : d}</button>
-          ))}
-        </div>
+        <HpAdjust deltas={DELTAS} onDelta={applyDelta} />
         <div className="row">
           <Stepper label="EP" value={cc.xpGained} min={0} size="sm"
             onChange={(v) => mutate((t) => { t.xpGained = v; })} />

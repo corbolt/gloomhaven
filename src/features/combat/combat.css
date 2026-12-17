@@ -93,7 +93,14 @@
 .cond-btn.on .cond-icon { filter: none; opacity: 1; }
 .cond-btn.on.negative { border-color: var(--danger); background: #3a1915; color: var(--text); }
 .cond-btn.on.positive { border-color: var(--ok); background: #1f3319; color: var(--text); }
-.cond-list.compact .cond-btn { padding: .25rem .4rem; min-width: 2.2rem; justify-content: center; }
+.cond-list.compact { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr)); gap: .3rem; }
+.cond-list.compact .cond-btn { flex-direction: column; gap: .1rem; padding: .3rem .2rem; justify-content: center; }
+.cond-list.compact .cond-label { font-size: .68rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.cond-btn.positive .cond-label { color: #a6d98f; }
+.cond-btn.on .cond-label { color: var(--text); font-weight: 600; }
+.hp-adjust { display: flex; flex-direction: column; gap: .35rem; }
+.hp-adjust-label { font-size: .75rem; color: var(--muted); font-weight: 600; margin-right: .1rem; }
+.hp-adjust-input { width: 4.5rem; padding: .3rem .45rem; }
 .cond-active { display: inline-flex; gap: .1rem; font-size: 1rem; }
 
 /* Aufsteller */
