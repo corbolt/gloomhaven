@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ModifierCard, ModifierDeck } from '../../lib/types';
 import { MAX_BLESS, MAX_CURSE } from '../../lib/rules';
 import {
@@ -9,12 +9,17 @@ import ModCard from './ModCard';
 import './decks.css';
 
 interface LastDraw {
+  /** Laufende Nummer des Zugs, damit ein neuer Zug sichtbar neu erscheint (auch bei gleicher Karte). */
+  seq: number;
   mode: DrawMode;
   drawn: ModifierCard[];
   rolling: ModifierCard[];
   finals: ModifierCard[];
   reshuffled: boolean;
 }
+
+/** Sperrzeit nach einem Zug, damit ein doppelter Klick nicht versehentlich zweimal zieht. */
+const DRAW_COOLDOWN_MS = 5000;
 
 const MODE_LABEL: Record<DrawMode, string> = { normal: 'Normal', advantage: 'Vorteil', disadvantage: 'Nachteil' };
 
@@ -32,6 +37,13 @@ export default function DeckPanel(props: {
   const [last, setLast] = useState<LastDraw | null>(null);
   const [baseText, setBaseText] = useState('');
   const [showDiscard, setShowDiscard] = useState(false);
+  const [coolingDown, setCoolingDown] = useState(false);
+
+  useEffect(() => {
+    if (!coolingDown) return;
+    const t = setTimeout(() => setCoolingDown(false), DRAW_COOLDOWN_MS);
+    return () => clearTimeout(t);
+  }, [coolingDown, last?.seq]);
 
   const base = baseText.trim() === '' ? undefined : Math.max(0, parseInt(baseText, 10) || 0);
   const blessCount = useMemo(() => countSpecial(deck, 'bless'), [deck]);
@@ -52,9 +64,11 @@ export default function DeckPanel(props: {
   const total = last && base !== undefined ? computeTotal(applied, base) : null;
 
   function doDraw(mode: DrawMode) {
+    if (coolingDown) return;
     const reshuffled = deck.drawPile.length < (mode === 'normal' ? 1 : 2) && deck.discard.length > 0;
     const r = draw(deck, mode, base);
     setLast({
+      seq: (last?.seq ?? 0) + 1,
       mode,
       drawn: r.drawn,
       rolling: r.rolling,
@@ -62,12 +76,14 @@ export default function DeckPanel(props: {
       reshuffled,
     });
     onChange(r.deck);
+    setCoolingDown(true);
   }
 
   function doShuffle() {
     onChange(reshuffle(deck));
   }
 
+  const drawDisabled = empty || coolingDown;
   const btnSize = compact ? ' btn-sm' : '';
   const cardSmall = compact;
 
@@ -98,13 +114,13 @@ export default function DeckPanel(props: {
             onChange={(e) => setBaseText(e.target.value)}
           />
         </label>
-        <button type="button" className={`btn btn-primary${btnSize}`} disabled={empty} onClick={() => doDraw('normal')}>
+        <button type="button" className={`btn btn-primary${btnSize}`} disabled={drawDisabled} onClick={() => doDraw('normal')}>
           Ziehen
         </button>
-        <button type="button" className={`btn${btnSize}`} disabled={empty} onClick={() => doDraw('advantage')}>
+        <button type="button" className={`btn${btnSize}`} disabled={drawDisabled} onClick={() => doDraw('advantage')}>
           Vorteil
         </button>
-        <button type="button" className={`btn${btnSize}`} disabled={empty} onClick={() => doDraw('disadvantage')}>
+        <button type="button" className={`btn${btnSize}`} disabled={drawDisabled} onClick={() => doDraw('disadvantage')}>
           Nachteil
         </button>
         <button type="button" className={`btn btn-ghost${btnSize}`} disabled={deck.discard.length === 0} onClick={doShuffle}
@@ -112,11 +128,15 @@ export default function DeckPanel(props: {
           Mischen
         </button>
       </div>
+      {coolingDown && (
+        <div className="deck-cooldown" key={`cd-${last?.seq ?? 0}`} style={{ animationDuration: `${DRAW_COOLDOWN_MS}ms` }}
+          title="Kurz gesperrt, damit nicht versehentlich doppelt gezogen wird" />
+      )}
 
       {last && (
-        <div className="deck-result" aria-live="polite">
+        <div className="deck-result deck-result-new" key={last.seq} aria-live="polite">
           <div className="deck-result-line small muted">
-            <span>Letzter Zug ({MODE_LABEL[last.mode]})</span>
+            <span>Zug #{last.seq} ({MODE_LABEL[last.mode]})</span>
             {last.reshuffled && <span>– Ablage wurde nachgemischt</span>}
             <span className="spacer" />
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setLast(null)} aria-label="Ergebnis ausblenden">✕</button>
@@ -125,8 +145,10 @@ export default function DeckPanel(props: {
             <span className="muted">Keine Karten im Deck.</span>
           ) : (
             <div className="deck-result-cards">
-              {last.drawn.map((c) => (
-                <ModCard key={c.id} card={c} small={cardSmall} ignored={!appliedIds.has(c.id)} />
+              {last.drawn.map((c, i) => (
+                <div key={c.id} className="deck-draw-anim" style={{ animationDelay: `${i * 120}ms` }}>
+                  <ModCard card={c} small={cardSmall} ignored={!appliedIds.has(c.id)} />
+                </div>
               ))}
             </div>
           )}
