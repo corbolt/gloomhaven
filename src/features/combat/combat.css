@@ -181,3 +181,9 @@
 .standee { padding: .4rem .45rem; gap: .35rem; }
 .standee-num { width: 1.8rem; height: 1.8rem; }
 .cond-refresh { grid-column: 1 / -1; flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin-top: .15rem; }
+
+/* Wirkung der Zustände als Text (statt nur Tooltip) */
+.cond-help { grid-column: 1 / -1; flex-basis: 100%; margin-top: .15rem; }
+.cond-help summary { cursor: pointer; padding: .3rem 0; min-block-size: var(--target-size); display: flex; align-items: center; }
+.cond-help ul { margin: .2rem 0 .3rem; padding-left: 1.1rem; display: flex; flex-direction: column; gap: .25rem; }
+.cond-help p { margin: 0; }

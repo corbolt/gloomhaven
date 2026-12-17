@@ -133,3 +133,15 @@ dialog::backdrop { background: rgba(0,0,0,.6); overflow: hidden; overscroll-beha
 .sync-badge { white-space: nowrap; }
 .sync-urls { display: flex; flex-direction: column; gap: .4rem; }
 .sync-url { font-family: ui-monospace, monospace; word-break: break-all; }
+
+/* Hinweisblase für Touchgeräte (ersetzt dort die title-Tooltips) */
+.touch-hint {
+  position: fixed; z-index: 1000; max-width: min(22rem, calc(100vw - 16px));
+  padding: .5rem .7rem; border-radius: var(--radius); border: 1px solid var(--accent);
+  background: var(--panel-2); color: var(--text); font-size: .85rem; line-height: 1.35;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .5); pointer-events: none;
+}
+/* iOS: langes Drücken soll den Hinweis zeigen, nicht Text markieren oder das Systemmenü öffnen */
+@media (pointer: coarse) {
+  [title]:not(input, textarea) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}

@@ -8,6 +8,7 @@ export default function ConditionToggles({ value, onToggle, onRefresh, compact }
   compact?: boolean;
 }) {
   const refreshable = CONDITIONS.filter((c) => c.expires && value.includes(c.key));
+  const active = CONDITIONS.filter((c) => value.includes(c.key));
   return (
     <div className={`cond-list ${compact ? 'compact' : ''}`}>
       {CONDITIONS.map((c) => {
@@ -38,6 +39,16 @@ export default function ConditionToggles({ value, onToggle, onRefresh, compact }
           ))}
         </div>
       )}
+      {/* Wirkung sichtbar machen: Touchgeräte zeigen keine Tooltips. */}
+      <details className="cond-help">
+        <summary className="small muted">ⓘ Wirkung {active.length ? 'der aktiven Zustände' : 'der Zustände'}</summary>
+        <ul>
+          {(active.length ? active : CONDITIONS).map((c) => (
+            <li key={c.key} className="small"><b>{c.icon} {c.label}:</b> {c.hint}</li>
+          ))}
+        </ul>
+        <p className="small muted">Tipp: Buttons und Symbole lange drücken zeigt eine kurze Erklärung.</p>
+      </details>
     </div>
   );
 }

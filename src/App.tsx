@@ -2,6 +2,7 @@ import { useState } from 'react';
 import CharactersPage from './features/characters/CharactersPage';
 import CombatPage from './features/combat/CombatPage';
 import SettingsPage from './features/settings/SettingsPage';
+import TouchHints from './components/TouchHints';
 import { useStore } from './lib/store';
 import { useSyncStatus } from './lib/sync';
 
@@ -54,6 +55,7 @@ export default function App() {
         {tab === 'combat' && <CombatPage />}
         {tab === 'settings' && <SettingsPage />}
       </main>
+      <TouchHints />
     </div>
   );
 }
